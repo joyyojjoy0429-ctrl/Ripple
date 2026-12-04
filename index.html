@@ -197,7 +197,7 @@ class Vessel{
     this.pin=new Uint8Array(n);this.hidden=new Uint8Array(n);this.head=new Int32Array(m);this.nxt=new Int32Array(n);
     this.field=new Float32Array(m);this.boost=new Float32Array(m);this.disp=new Float32Array(m);
     this.N=0;this.gx=0;this.gy=1;this.fx=0;this.attract=null;this.formEnd=0;
-    this.pullPt=null;this.pullK=0;this.rippling=false;}
+    this.pullPt=null;this.pullK=0;this.rippling=false;this.cf=0;this.rimT=null;}
   spawn(frac){
     const gx=this.gx,gy=this.gy,s=cellList.slice().sort((a,b)=>((b%NC)*gx+(b/NC|0)*gy)-((a%NC)*gx+(a/NC|0)*gy)+(Math.random()-.5)*.01);
     this.N=Math.round(NCELL*frac);this.pin.fill(0);
@@ -217,7 +217,11 @@ class Vessel{
       if(pin[i])continue;
       if(this.attract){const dx=this.attract[0]-px[i],dy=this.attract[1]-py[i],m=Math.hypot(dx,dy)||1;vx[i]+=dx/m*G*1.25*dt;vy[i]+=dy/m*G*1.25*dt;}
       else{vx[i]+=(this.gx+this.fx)*G*dt;vy[i]+=this.gy*G*dt;
-        if(this.pullK){const dx=this.pullPt[0]-px[i],dy=this.pullPt[1]-py[i],m=Math.hypot(dx,dy)||1;vx[i]+=dx/m*this.pullK*G*dt;vy[i]+=dy/m*this.pullK*G*dt;}}
+        if(this.pullK){const dx=this.pullPt[0]-px[i],dy=this.pullPt[1]-py[i],m=Math.hypot(dx,dy)||1;vx[i]+=dx/m*this.pullK*G*dt;vy[i]+=dy/m*this.pullK*G*dt;}
+        /* centrifugal: spinning fast flings the light out from the spin centre toward the edges of the LED grid;
+           collide() keeps every dot on a real LED, so it piles up along the grid's rim and never leaves it */
+        if(this.cf&&this.rimT){const t=this.rimT[i];if(t>=0){const c=t%NC,r=t/NC|0;
+          vx[i]+=((c-px[i])*this.cf-vx[i]*Math.sqrt(this.cf)*.9)*dt;vy[i]+=((r-py[i])*this.cf-vy[i]*Math.sqrt(this.cf)*.9)*dt;}}}
       const sp=Math.hypot(vx[i],vy[i]);if(sp>vmax){vx[i]*=vmax/sp;vy[i]*=vmax/sp;}
       px[i]+=vx[i]*dt;py[i]+=vy[i]*dt;if(!pin[i])this.collide(i);
     }
@@ -238,6 +242,15 @@ class Vessel{
     }
     for(let i=0;i<N;i++){if(pin[i]){vx[i]=vy[i]=0;continue;}vx[i]=(px[i]-ox[i])/dt*.998;vy[i]=(py[i]-oy[i])/dt*.998;}
   }
+  /* give each dot an outer-rim LED: the N LEDs nearest the shell edge, matched to the dots by angle around the spin
+     centre so each one flies straight outward, spaced evenly round the whole edge */
+  assignRim(){const n=this.N,ang=(x,y)=>Math.atan2(y-CY,x-CX);
+    const rim=RIM_ORDER.slice(0,n).sort((a,b)=>ang(a%NC,a/NC|0)-ang(b%NC,b/NC|0));
+    const parts=[...Array(n).keys()].sort((i,j)=>ang(this.px[i],this.py[i])-ang(this.px[j],this.py[j]));
+    let best=0,bd=Infinity;for(let o=0;o<n;o+=Math.max(1,n/48|0)){let d=0;
+      for(let k=0;k<n;k++){const t=rim[(k+o)%n],i=parts[k];d+=Math.hypot(t%NC-this.px[i],(t/NC|0)-this.py[i]);}if(d<bd){bd=d;best=o;}}
+    if(!this.rimT||this.rimT.length<NCELL)this.rimT=new Int32Array(NCELL);this.rimT.fill(-1);
+    parts.forEach((i,k)=>this.rimT[i]=rim[(k+best)%n]);}
   splash(k=1){for(let i=0;i<this.N;i++){if(this.pin[i])continue;
     this.vx[i]+=k*((Math.random()-.5)*14-this.gx*10);this.vy[i]+=k*((Math.random()-.5)*14-this.gy*16);}}
   splatCrisp(){
@@ -367,6 +380,9 @@ class Vessel{
 const LEAK_GAP=.028,LEAK_TRAVEL=.55,LEAK_DELAY=.45,STREAM_EXTRA=45,STREAM_GAP=.014,FLY_TIME=.42,FORM_TIME=.6,NUM_HOLD=.9,RIP_SPEED=7,RIP_RINGS=4;
 const SHAPE_C=(()=>{let x=0,y=0;for(const k of cellList){x+=k%NC;y+=k/NC|0;}return[Math.round(x/NCELL),Math.round(y/NCELL)];})();
 const SHAPE_R=6,DRAW_TIME=.9;
+/* LEDs ordered from the outermost (nearest the shell edge) inward, for the centrifugal spread */
+const RIM_ORDER=(()=>{const d=new Map(cellList.map(k=>[k,Math.min(...EDGE_PTS.map(([x,y])=>Math.hypot(x-k%NC,y-(k/NC|0))))]));
+  return cellList.slice().sort((a,b)=>d.get(a)-d.get(b));})();
 function smooth(t){return t<.5?4*t*t*t:1-(-2*t+2)**3/2;}
 const POP_DUR=.5;
 function backOut(t){const c=1.9;return 1+(c+1)*(t-1)**3+c*(t-1)**2;}
@@ -459,6 +475,9 @@ function fitScale(a,withStick){const c=Math.cos(a),s=Math.sin(a);let mx=0,my=0;
 
 /* ===== state ===== */
 const V=new Vessel(),A=new Vessel(),B=new Vessel();
+/* spin speed (rad/s) where the light starts to spread, and how hard it is flung at full speed */
+const CF_START=2.5,CF_GAIN=2.5,CF_MAX=90;
+let spinRate=0;
 let mode='drag',angle=0,omega=0,dragging=null,pull=null,lastTap=0,phoneG=null,gain=3.5,baseFill=.3,S=1;
 const hint=document.getElementById('hint');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -654,7 +673,7 @@ async function enableMotion(){
     (embedded?'No sensor data. This view blocks motion.':'No sensor data. Check Settings, Safari, Motion and Orientation Access.');},1200);}
 
 /* ----- controls ----- */
-const HINTS={drag:'Hold and drag to pull the light toward your finger.',spin:'Drag in a circle to turn it. Double tap to set it upright.',phone:''};
+const HINTS={drag:'Hold and drag to pull the light toward your finger.',spin:'Drag in a circle to turn it. Spin it fast to fling the light out to the edges. Double tap to set it upright.',phone:''};
 const $=id=>document.getElementById(id);
 function scatter(v){const s=cellList.slice().sort(()=>Math.random()-.5);for(let i=0;i<v.N;i++){const k=s[i];v.px[i]=k%NC;v.py[i]=k/NC|0;v.vx[i]=v.vy[i]=0;}}
 const TAB_OF={drag:'ocean',spin:'ocean',phone:'ocean',smoke:'smoke',tap:'tap',shake:'shake'};
@@ -718,6 +737,12 @@ function frame(nowMs){
     else if(mode==='shake'&&shakeState&&shakeState.phase==='churn'){tx=0;ty=-.08;}   /* weightless while it floats */
     else{tx=Math.sin(angle);ty=Math.cos(angle);}
     const f=pull?.35:mode==='spin'?.6:.5;V.gx+=(tx-V.gx)*f;V.gy+=(ty-V.gy)*f;
+    /* centrifugal spread in Spin mode: grows with the square of the spin speed above a threshold */
+    spinRate+=((mode==='spin'?omega:0)-spinRate)*Math.min(1,dt*8);
+    const over=Math.max(0,Math.abs(spinRate)-CF_START);
+    V.cf=Math.min(CF_MAX,over*over*CF_GAIN);
+    if(V.cf&&!V.rimT_on){V.assignRim();V.rimT_on=true;}else if(!V.cf)V.rimT_on=false;
+    if(V.cf){const k=Math.max(.15,1-V.cf/(G*2));V.gx*=k;V.gy*=k;}   /* at speed the fling outweighs gravity, so it spreads to every edge */
     if(mode==='smoke')sessionTick(dt);
     if(mode==='shake')shakeTick(dt,now);
     for(let s=0;s<3;s++)V.step(dt/3);
