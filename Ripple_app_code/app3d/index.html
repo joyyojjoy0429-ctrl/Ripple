@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ripple</title>
+<style>
+:root{--bg:#ececeb;--ink:#161616;--sub:#8b8b8d;--faint:#bdbdbf;--hair:#dcdcdb;--fill:#e2e2e1;--tile:#e3e3e2;--onInk:#f4f4f3;--paper:#ececeb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1d1f;--ink:#f2f2f2;--sub:#8e8e93;--faint:#55555a;--hair:#303033;--fill:#2a2a2d;--tile:#2a2a2d;--onInk:#1d1d1f;--paper:#1d1d1f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1d1f;--ink:#f2f2f2;--sub:#8e8e93;--faint:#55555a;--hair:#303033;--fill:#2a2a2d;--tile:#2a2a2d;--onInk:#1d1d1f;--paper:#1d1d1f;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.3;
+  -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:10px}
+[hidden]{display:none!important}
+
+/* top: brand, more button, the one number that matters */
+.top{padding:10px 22px 0}
+.bar{display:flex;justify-content:space-between;align-items:flex-start;padding-top:8px}
+.brand{font-family:ui-serif,"New York",Georgia,"Times New Roman",serif;font-size:28px;font-weight:500;letter-spacing:-.01em;line-height:1.1}
+.sub{font-size:12px;color:var(--sub);margin-top:4px}
+.more{width:34px;height:34px;border-radius:50%;background:var(--tile);display:grid;place-items:center}
+.more svg{width:16px;height:16px}
+.summary{padding-top:18px}
+.num{font-size:46px;font-weight:400;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.num small{font-size:46px;font-weight:400;letter-spacing:-.03em}
+.label{font-size:13px;color:var(--sub);margin-top:6px}
+
+/* stage */
+
+.stagewrap{flex:1;min-height:0;position:relative;display:flex}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;color:var(--ink);z-index:2}
+.arrow svg{width:20px;height:20px}.arrow:active{opacity:.6}
+.arrow.left{left:8px}.arrow.right{right:8px}
+.pager{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.pager i{width:5px;height:5px;border-radius:50%;background:var(--faint)}.pager i.on{background:var(--ink)}
+#stage{flex:1;min-height:0;position:relative;touch-action:none;outline:none;background:transparent}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* controls under the device */
+.panel{padding:4px 22px 14px;display:flex;flex-direction:column;gap:12px}
+.hint{font-size:13px;color:var(--sub);text-align:center;min-height:17px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--tile);border-radius:10px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.tile span{font-size:11px;color:var(--sub)}
+.tile b{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
+.meter{height:3px;background:var(--hair);border-radius:2px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pill{height:38px;padding:0 16px;border-radius:19px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px;background:var(--tile)}
+.pill svg{width:12px;height:12px;color:var(--sub)}
+.modes{flex:1;display:flex;background:var(--tile);border-radius:19px;padding:3px;height:38px}
+.modes button{flex:1;border-radius:16px;font-size:14px;font-weight:500;color:var(--sub)}
+.modes button[aria-pressed="true"]{background:var(--ink);color:var(--onInk)}
+.viewSeg{flex:0 0 156px}
+.circle{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--tile)}
+.circle svg{width:17px;height:17px}
+.cta{height:50px;border-radius:25px;background:var(--ink);color:var(--onInk);font-size:16px;font-weight:600;width:100%}
+.cta:active,.pill:active,.circle:active{opacity:.7}
+.quiet{font-size:13px;color:var(--sub)}
+#history{display:flex;gap:6px;align-items:center;min-height:24px}
+.glyph{width:24px;height:24px;display:grid;place-items:center;color:var(--faint)}
+.glyph svg{width:14px;height:14px}
+.glyph.latest{color:var(--ink)}
+.empty{font-size:13px;color:var(--sub)}
+
+/* tab bar: thin icons, black when selected */
+.tabs{display:flex;border-top:1px solid var(--hair);background:transparent;padding:6px 6px calc(4px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--faint);font-size:10px;font-weight:500}
+.tabs svg{width:24px;height:24px}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+
+input[type=range]{accent-color:var(--ink)}
+/* model: a colour circle beside the name opens the model sheet */
+.nameRow{display:flex;align-items:center;gap:10px;text-align:left}
+.fsw{width:22px;height:22px;border-radius:50%;flex:0 0 auto;margin-top:4px}
+.sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:430px;border-radius:22px 22px 0 0;padding:20px 22px calc(24px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:20px;font-weight:600;letter-spacing:-.01em}.sheet p{font-size:13px;color:var(--sub);margin-top:4px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--faint);margin:-8px auto 14px}
+.models{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;margin-top:18px}
+.model{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;color:var(--sub);text-align:center}
+.model i{width:44px;height:44px;border-radius:50%;display:block}
+.model[aria-pressed="true"]{color:var(--ink)}.model[aria-pressed="true"] i{outline:2px solid var(--ink);outline-offset:3px}
+/* customize: light colours and patterns */
+.swatches{display:flex;justify-content:space-between;gap:6px}
+.lc{width:30px;height:30px;border-radius:50%;position:relative}
+.lc[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:3px}
+.lc.auto{background:conic-gradient(#ffe9c4,#ffffff,#d9c6ff,#bfe9ff,#c8ffe4,#ffe9c4)}
+.pat{flex:1;height:52px;border-radius:12px;background:var(--tile);display:grid;place-items:center;color:var(--ink)}
+.pat canvas{position:static;width:34px;height:34px}
+.pat svg{width:20px;height:20px}
+.pat[aria-pressed="true"]{background:var(--ink);color:var(--onInk)}
+.pickName{font-size:13px;color:var(--sub)}
+.lc.custom{background:conic-gradient(#ff6b6b,#ffd36b,#9dff7a,#6bf0ff,#7a8bff,#e36bff,#ff6b6b)}
+.lc.custom i{position:absolute;inset:8px;border-radius:50%}
+.lc.def{}
+.patRow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.patRow::-webkit-scrollbar{display:none}
+.patRow .pat{flex:0 0 52px}
+.pat.add{background:transparent;box-shadow:inset 0 0 0 1.5px var(--hair)}
+.sheet.tall{max-height:86dvh;overflow:auto}
+#sendSheet,#colorSheet{z-index:30}
+.sendGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;margin-top:16px}
+.opt{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--sub);text-align:center}
+.opt canvas{position:static;width:62px;height:62px;border-radius:14px;background:var(--tile)}
+.opt[aria-pressed="true"]{color:var(--ink)}.opt[aria-pressed="true"] canvas{outline:2px solid var(--ink);outline-offset:2px}
+.opt.inherit canvas{background:transparent;box-shadow:inset 0 0 0 1.5px var(--hair)}
+.sendBtn{display:flex;align-items:center;gap:12px;background:var(--tile);border-radius:12px;padding:8px 14px 8px 8px;text-align:left}
+.sendBtn canvas{position:static;width:44px;height:44px;border-radius:9px;background:var(--bg)}
+.sendBtn span{flex:1;display:flex;flex-direction:column;gap:2px}.sendBtn small{font-size:11px;color:var(--sub)}.sendBtn b{font-size:16px;font-weight:500}
+.chev{width:14px;height:14px;color:var(--sub)}
+.group{margin-top:18px}
+.ghead{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--hair)}
+.ghead b{font-size:14px;font-weight:600}.ghead em{font-style:normal;font-size:12px;color:var(--sub);margin-left:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:15px;background:var(--tile);font-size:12px;font-weight:500;white-space:nowrap}
+.chip canvas{position:static;width:22px;height:22px;border-radius:6px;background:var(--bg)}
+.chip.inh{background:transparent;box-shadow:inset 0 0 0 1px var(--hair);color:var(--sub)}
+.friend{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--hair)}
+.friend .who{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-width:0}
+.friend .dev{width:20px;height:20px;border-radius:50%;flex:0 0 auto}
+.friend .nm{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friend .mt{font-size:12px;color:var(--sub)}
+.friend .bd{font-size:12px;color:var(--sub);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--faint);white-space:nowrap}
+.friend.here .mt::after{content:" · with you now";color:var(--ink)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:var(--ink);color:var(--onInk);font-size:13px;padding:10px 16px;border-radius:20px;z-index:40;white-space:nowrap}
+.wheelWrap{display:grid;place-items:center;margin:18px 0 14px}
+#wheel{position:static;width:240px;height:240px;border-radius:50%;touch-action:none;cursor:crosshair}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+@media (min-width:700px){body{max-width:430px;margin:0 auto;border-left:1px solid var(--hair);border-right:1px solid var(--hair)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div><div class="brand">Ripple</div><div class="sub">Connected<span id="meta" hidden></span></div></div>
+    <div class="modes viewSeg" id="view3d" role="group" aria-label="View"><button data-view="2d" aria-pressed="true">2D</button><button data-view="3d" aria-pressed="false">3D</button></div>
+
+  </div>
+  <div class="summary" data-panel="ocean custom"><button class="num nameRow" id="modelBtn" aria-haspopup="dialog" aria-label="Change model"><i class="fsw" id="finishSwatch"></i><span id="finishName">Stone</span></button><div class="label" id="finishMat">Soft-touch</div></div>
+  <div class="summary" data-panel="smoke" hidden><div class="num"><span id="stickPct">0</span><small>%</small></div><div class="label">Stick remaining</div></div>
+  <div class="summary" data-panel="tap" hidden><div class="num" id="encCount">0</div><div class="label" id="encLabel">Times you have met</div></div>
+  <div class="summary" data-panel="shake" hidden><div class="num" id="lastDraw">–</div><div class="label">Last draw</div></div>
+</header>
+
+<div class="stagewrap">
+  <div id="stage" tabindex="0" aria-label="Device preview"><canvas id="c"></canvas></div>
+</div>
+
+<main>
+  <section class="panel" data-panel="ocean">
+    <p class="hint" id="hint" aria-live="polite"></p>
+    <div id="gainRow" class="row" hidden><span class="quiet">Sensitivity</span><input id="gain" type="range" min="1" max="6" step="0.1" value="3.5" style="flex:1" aria-label="Motion sensitivity"></div>
+    <div class="row" style="gap:12px">
+      <div class="modes" role="group" aria-label="Control">
+        <button data-mode="drag" aria-pressed="true">Touch</button><button data-mode="spin" aria-pressed="false">Spin</button><button data-mode="phone" aria-pressed="false">Motion</button>
+      </div>
+      <button class="circle" id="splash" aria-label="Make a splash"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 11c2 0 2-1.6 3.5-1.6S7.5 11 9 11s2-1.6 3.5-1.6S14.5 11 16 11"/><path d="M9 7V2M6 5.5L4.5 3.5M12 5.5l1.5-2"/></svg></button>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="smoke" hidden>
+    <p class="hint" data-mirror="hint"></p>
+    <div class="meter"><i id="stickBar"></i></div>
+    <div class="tiles"><div class="tile"><span>Status</span><b id="sessStatus">No stick</b></div><div class="tile"><span>Puffs</span><b id="puffs">0</b></div></div>
+    <button class="cta" id="stick">Insert stick</button>
+  </section>
+
+  <section class="panel" data-panel="tap" hidden>
+    <p class="hint" data-mirror="hint"></p>
+    <div class="tiles"><button class="tile" id="withTile" style="text-align:left" aria-haspopup="dialog" aria-label="Who you are with: open Friends"><span>With ›</span><b id="withName">–</b></button><button class="tile" id="bondTile" style="text-align:left" aria-label="Change bond"><span>Bond</span><b id="bond">Friends</b></button></div>
+    <button class="sendBtn" id="sendBtn" aria-haspopup="dialog"><canvas width="88" height="88" aria-hidden="true"></canvas><span><small id="sendWhy">Sends</small><b id="sendName">Count</b></span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+    <div class="row"><button class="cta" id="bump" style="flex:1">Bring together</button>
+      <button class="circle" id="resetCount" aria-label="Reset count" style="width:50px;height:50px"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3.5 9a5.5 5.5 0 1 0 1.6-3.9"/><path d="M3 2.5v3h3"/></svg></button></div>
+  </section>
+
+  <section class="panel" data-panel="custom" hidden>
+    <p class="hint" data-mirror="hint"></p>
+    <div class="row"><span class="pickName" id="pickName"></span><span class="row" style="gap:8px"><button class="pill" id="clearDraw" hidden>Clear</button><button class="pill" id="whoGets" hidden>Who gets what</button></span></div>
+    <div class="swatches" id="lightRow" role="group" aria-label="Light colour"></div>
+    <div class="patRow" id="patRow" role="group" aria-label="Your patterns" hidden></div>
+    <div class="modes" role="group" aria-label="Customize"><button data-cust="light" aria-pressed="true">Light</button><button data-cust="pattern" aria-pressed="false">Patterns</button></div>
+  </section>
+
+  <section class="panel" data-panel="shake" hidden>
+    <p class="hint" data-mirror="hint"></p>
+    <div class="tiles"><div class="tile"><span>Recent</span><div id="history" aria-label="Recent draws"></div></div><div class="tile"><span>Draws</span><b id="drawCount">0</b></div></div>
+    <button class="cta" id="shakeBtn">Shake</button>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist" aria-label="Interactions">
+  <button role="tab" data-tab="ocean" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 13c2.2 0 2.2-1.8 4.5-1.8s2.3 1.8 4.5 1.8 2.3-1.8 4.5-1.8S18.8 13 21 13"/><path d="M3 17.5c2.2 0 2.2-1.8 4.5-1.8s2.3 1.8 4.5 1.8 2.3-1.8 4.5-1.8 2.3 1.8 4.5 1.8"/></svg>Ocean</button>
+  <button role="tab" data-tab="smoke" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M9.5 3l1 5.5"/><path d="M12 8.5c4.3 0 7 3 7 6.5s-3 5.5-7 5.5-7-2-7-5.5 2.7-6.5 7-6.5z"/></svg>Session</button>
+  <button role="tab" data-tab="tap" aria-selected="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="16" cy="8" r="1.2"/><circle cx="12" cy="11" r="1.6"/><circle cx="8" cy="14" r="1.2"/><circle cx="16" cy="14" r="1.2"/><circle cx="12" cy="17" r="1.2"/><circle cx="4" cy="11" r=".9"/><circle cx="20" cy="11" r=".9"/><circle cx="12" cy="20.5" r=".9"/></svg>Encounter</button>
+  <button role="tab" data-tab="shake" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7.5" cy="12" r="4"/><path d="M14.5 8l7 8M21.5 8l-7 8"/></svg>O or X</button>
+  <button role="tab" data-tab="custom" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Custom</button>
+</nav>
+
+
+<div class="sheetBg" id="friendSheet" hidden><div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="friendTitle">
+  <div class="grab"></div><div class="row"><h2 id="friendTitle">Friends</h2><button class="pill" id="friendDone">Done</button></div>
+  <p>Every Ripple you have clinked with, logged by its device name. Choose what flows to each group, or to one person. Tap a name to meet them.</p>
+  <div id="friendList"></div>
+  <button class="pill" id="meetNew" style="margin-top:18px;width:100%;justify-content:center">Meet someone new</button></div></div>
+<div class="sheetBg" id="sendSheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sendTitle">
+  <div class="grab"></div><h2 id="sendTitle">What flows to them</h2><p id="sendSub"></p>
+  <div class="sendGrid" id="sendGrid"></div></div></div>
+<div class="sheetBg" id="colorSheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="colorTitle">
+  <div class="grab"></div><h2 id="colorTitle">Any colour</h2><p>Drag on the wheel. Your Ripple glows the colour you pick.</p>
+  <div class="wheelWrap"><canvas id="wheel" width="480" height="480" aria-label="Colour wheel"></canvas></div>
+  <div class="row"><span class="pickName" id="hexName"></span><button class="pill" id="colorDone">Done</button></div></div></div>
+<div class="sheetBg" id="modelSheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modelTitle">
+  <div class="grab"></div><h2 id="modelTitle">Your Ripple</h2><p>Choose the model you own. The app matches its finish and light.</p>
+  <div class="models" id="models"></div></div></div>
+<script>
+let g3d=null,view3d=false;   /* set by ripple3d.js: gravity from the 3D device's real orientation */
+/* ===== LED layout: evenly inset grid generated from the enclosure outline ===== */
+const ROWS=[[8,10],[4,15],[2,17],[1,18],[1,19],[0,20],[0,20],[0,21],[0,22],[0,22],[1,23],[1,23],[1,24],[1,24],[2,24],[2,24],[2,24],[2,24],[3,24],[3,25],[3,25],[4,25],[4,25],[4,25],[5,25],[5,25],[5,25],[6,25],[6,25],[7,25],[7,25],[7,25],[8,25],[8,25],[9,25],[10,25],[10,24],[11,24],[13,23],[17,20]];
+/* enclosure outline, traced from the CAD silhouette (99% overlap) */
+const OUT=[[5.600,-0.820],[7.999,-0.974],[12.029,-0.974],[15.878,0.128],[19.054,2.597],[21.778,5.562],[24.105,8.846],[25.621,12.576],[26.260,16.551],[26.480,20.575],[26.669,24.597],[26.707,28.627],[26.435,32.642],[25.390,36.516],[22.480,39.149],[18.540,39.886],[14.598,39.107],[10.869,37.608],[7.855,34.955],[5.675,31.576],[3.984,27.923],[2.549,24.157],[1.282,20.330],[0.152,16.461],[-0.753,12.532],[-1.385,8.557],[-1.300,5.200],[-0.550,2.550],[1.150,0.650],[3.100,-0.420]];
+/* LED grid: every pitch position inside the shell whose dot centre stays EDGE_MARGIN (in LED pitches) from the shell edge,
+   so the clearance is the same all the way round and follows the outline if it changes */
+const EDGE_MARGIN=1.7;
+const EDGE_PTS=(()=>{const n=OUT.length,pts=[];for(let i=0;i<n;i++){const p0=OUT[(i-1+n)%n],p1=OUT[i],p2=OUT[(i+1)%n],p3=OUT[(i+2)%n];
+  const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+  for(let k=0;k<24;k++){const t=k/24,u=1-t;pts.push([0,1].map(j=>u*u*u*p1[j]+3*u*u*t*c1[j]+3*u*t*t*c2[j]+t*t*t*p2[j]));}}return pts;})();
+function inShell(x,y){let a=false;for(let i=0,j=EDGE_PTS.length-1;i<EDGE_PTS.length;j=i++){const[xi,yi]=EDGE_PTS[i],[xj,yj]=EDGE_PTS[j];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)a=!a;}return a;}
+const NC=Math.ceil(Math.max(...OUT.map(p=>p[0])))+1,NR=Math.ceil(Math.max(...OUT.map(p=>p[1])))+1;
+const mask=new Uint8Array(NC*NR),cellList=[];
+/* per row: find the exact left and right limits where the margin holds, smooth those limits across rows so the
+   dot edge steps evenly (no one-dot bumps), then snap to whole dots */
+const EDGE_SMOOTH=1.8;
+const clear=(x,y)=>inShell(x,y)&&Math.min(...EDGE_PTS.map(([px,py])=>Math.hypot(px-x,py-y)))>=EDGE_MARGIN;
+const bisect=(lo,hi,y)=>{const okLo=clear(lo,y);for(let i=0;i<20;i++){const m=(lo+hi)/2;if(clear(m,y)===okLo)lo=m;else hi=m;}return okLo?lo:hi;};
+const lim=[];
+for(let r=0;r<NR;r++){let a=null,b=null;const st=.25;
+  for(let x=-2;x<=NC+1;x+=st)if(clear(x,r)){if(a===null)a=bisect(x-st,x,r);b=x;}
+  if(b!==null)b=bisect(b,b+st,r);lim.push(a===null?null:[a,b]);}
+const rowsOn=lim.map((v,r)=>v?r:-1).filter(r=>r>=0);
+const gsm=(v,s)=>v.map((_,i)=>{let w=0,t=0;const n=Math.ceil(4*s);
+  for(let d=-n;d<=n;d++){const k=Math.exp(-d*d/(2*s*s)),j=Math.min(v.length-1,Math.max(0,i+d));w+=k;t+=k*v[j];}return t/w;});
+const SL=gsm(rowsOn.map(r=>lim[r][0]),EDGE_SMOOTH),SR=gsm(rowsOn.map(r=>lim[r][1]),EDGE_SMOOTH);
+rowsOn.forEach((r,i)=>{for(let c=Math.max(0,Math.ceil(SL[i]-1e-6));c<=Math.min(NC-1,Math.floor(SR[i]+1e-6));c++){mask[r*NC+c]=1;cellList.push(r*NC+c);}});
+const NCELL=cellList.length;
+document.getElementById('meta').textContent=NCELL+' LEDs';
+const OX=OUT.map(p=>p[0]),OY=OUT.map(p=>p[1]);
+const MINX=Math.min(...OX),MAXX=Math.max(...OX),MINY=Math.min(...OY),MAXY=Math.max(...OY);
+const CX=(MINX+MAXX)/2,CY=(MINY+MAXY)/2,VW=MAXX-MINX,VH=MAXY-MINY;
+const STICK_IN=[5.5,1.4],STICK_EDGE=[5.6,0.2],STICK_OUT=[4.4,-5.2];
+const OUTPTS=(()=>{const n=OUT.length,pts=[];
+  for(let i=0;i<n;i++){const p0=OUT[(i-1+n)%n],p1=OUT[i],p2=OUT[(i+1)%n],p3=OUT[(i+2)%n];
+    for(let k=0;k<12;k++){const t=k/12,t2=t*t,t3=t2*t;
+      pts.push([0,1].map(j=>.5*(2*p1[j]+(-p0[j]+p2[j])*t+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2+(-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3)));}}
+  return pts;})();
+const TIP=OUTPTS.reduce((a,b)=>b[1]<a[1]?b:a);   /* top edge is the meeting point */
+const CONTACT=(()=>{const dx=CX-TIP[0],dy=CY-TIP[1],m=Math.hypot(dx,dy);return[TIP[0]+dx/m*1.6,TIP[1]+dy/m*1.6];})();
+const [CONTACT_A,CONTACT_B]=(()=>{let best=[null,null],bd=1e9;
+  for(const a of OUTPTS)for(const b of OUTPTS){const d=(b[0]+VW-a[0])**2+(b[1]-a[1])**2;if(d<bd){bd=d;best=[a,b];}}
+  /* nudge each contact point one LED inward so the bubble sits on the display */
+  return best.map(([x,y])=>{const dx=CX-x,dy=CY-y,m=Math.hypot(dx,dy);return[x+dx/m*1.2,y+dy/m*1.2];});})();
+function inside(x,y){const c=Math.round(x),r=Math.round(y);return c>=0&&c<NC&&r>=0&&r<NR&&mask[r*NC+c]===1;}
+
+/* pixel font, 3 x 5 */
+const FONT={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'111001111001111',4:'101101111001001',
+5:'111100111001111',6:'111100111101111',7:'111001001010010',8:'111101111101111',9:'111101111001111'};
+
+/* ===== one device: its own water, its own LEDs ===== */
+const G=60;
+class Vessel{
+  constructor(){const n=NCELL,m=NC*NR;
+    for(const k of['px','py','ox','oy','vx','vy','tx','ty','rel','dl','sx','sy','an','ph'])this[k]=new Float32Array(n);
+    this.pin=new Uint8Array(n);this.hidden=new Uint8Array(n);this.head=new Int32Array(m);this.nxt=new Int32Array(n);
+    this.field=new Float32Array(m);this.boost=new Float32Array(m);this.disp=new Float32Array(m);
+    this.N=0;this.gx=0;this.gy=1;this.fx=0;this.attract=null;this.formEnd=0;
+    this.pullPt=null;this.pullK=0;this.rippling=false;this.cf=0;this.rimT=null;}
+  spawn(frac){
+    const gx=this.gx,gy=this.gy,s=cellList.slice().sort((a,b)=>((b%NC)*gx+(b/NC|0)*gy)-((a%NC)*gx+(a/NC|0)*gy)+(Math.random()-.5)*.01);
+    this.N=Math.round(NCELL*frac);this.pin.fill(0);
+    for(let i=0;i<this.N;i++){const k=s[i];this.px[i]=k%NC;this.py[i]=k/NC|0;this.vx[i]=this.vy[i]=0;}
+  }
+  collide(i){const{px,py,ox,oy}=this;
+    if(inside(px[i],py[i]))return;
+    if(inside(px[i],oy[i])){py[i]=oy[i];return;}
+    if(inside(ox[i],py[i])){px[i]=ox[i];return;}
+    px[i]=ox[i];py[i]=oy[i];}
+  hash(){const{head,nxt,px,py}=this;head.fill(-1);
+    for(let i=0;i<this.N;i++){const c=Math.min(NC-1,Math.max(0,Math.round(px[i]))),r=Math.min(NR-1,Math.max(0,Math.round(py[i]))),b=r*NC+c;nxt[i]=head[b];head[b]=i;}}
+  step(dt){
+    const{px,py,ox,oy,vx,vy,pin,tx,ty,head,nxt}=this,N=this.N,vmax=.45/dt;
+    for(let i=0;i<N;i++){
+      ox[i]=px[i];oy[i]=py[i];
+      if(pin[i])continue;
+      if(this.attract){const dx=this.attract[0]-px[i],dy=this.attract[1]-py[i],m=Math.hypot(dx,dy)||1;vx[i]+=dx/m*G*1.25*dt;vy[i]+=dy/m*G*1.25*dt;}
+      else{vx[i]+=(this.gx+this.fx)*G*dt;vy[i]+=this.gy*G*dt;
+        if(this.pullK){const dx=this.pullPt[0]-px[i],dy=this.pullPt[1]-py[i],m=Math.hypot(dx,dy)||1;vx[i]+=dx/m*this.pullK*G*dt;vy[i]+=dy/m*this.pullK*G*dt;}
+        /* centrifugal: spinning fast flings the light out from the spin centre toward the edges of the LED grid;
+           collide() keeps every dot on a real LED, so it piles up along the grid's rim and never leaves it */
+        if(this.cf&&this.rimT){const t=this.rimT[i];if(t>=0){const c=t%NC,r=t/NC|0;
+          vx[i]+=((c-px[i])*this.cf-vx[i]*Math.sqrt(this.cf)*.9)*dt;vy[i]+=((r-py[i])*this.cf-vy[i]*Math.sqrt(this.cf)*.9)*dt;}}}
+      const sp=Math.hypot(vx[i],vy[i]);if(sp>vmax){vx[i]*=vmax/sp;vy[i]*=vmax/sp;}
+      px[i]+=vx[i]*dt;py[i]+=vy[i]*dt;if(!pin[i])this.collide(i);
+    }
+    for(let it=0;it<3;it++){
+      this.hash();
+      for(let i=0;i<N;i++){
+        const ci=Math.round(px[i]),ri=Math.round(py[i]),wi=pin[i]?.02:1;
+        for(let dr=-1;dr<=1;dr++){const r=ri+dr;if(r<0||r>=NR)continue;
+          for(let dc=-1;dc<=1;dc++){const c=ci+dc;if(c<0||c>=NC)continue;
+            for(let j=head[r*NC+c];j!==-1;j=nxt[j]){if(j<=i||(pin[i]&&pin[j]))continue;
+              let dx=px[j]-px[i],dy=py[j]-py[i],d2=dx*dx+dy*dy;if(d2>=1)continue;
+              let d=Math.sqrt(d2);if(d<1e-4){dx=Math.random()-.5;dy=Math.random()-.5;d=Math.hypot(dx,dy);}
+              const wj=pin[j]?.02:1,p=(1-d)/d/(wi+wj);
+              px[i]-=dx*p*wi;py[i]-=dy*p*wi;px[j]+=dx*p*wj;py[j]+=dy*p*wj;
+              if(!pin[i])this.collide(i);if(!pin[j])this.collide(j);
+            }}}
+      }
+    }
+    for(let i=0;i<N;i++){if(pin[i]){vx[i]=vy[i]=0;continue;}vx[i]=(px[i]-ox[i])/dt*.998;vy[i]=(py[i]-oy[i])/dt*.998;}
+  }
+  /* give each dot an outer-rim LED: the N LEDs nearest the shell edge, matched to the dots by angle around the spin
+     centre so each one flies straight outward, spaced evenly round the whole edge */
+  assignRim(){const n=this.N,ang=(x,y)=>Math.atan2(y-CY,x-CX);
+    const rim=RIM_ORDER.slice(0,n).sort((a,b)=>ang(a%NC,a/NC|0)-ang(b%NC,b/NC|0));
+    const parts=[...Array(n).keys()].sort((i,j)=>ang(this.px[i],this.py[i])-ang(this.px[j],this.py[j]));
+    let best=0,bd=Infinity;for(let o=0;o<n;o+=Math.max(1,n/48|0)){let d=0;
+      for(let k=0;k<n;k++){const t=rim[(k+o)%n],i=parts[k];d+=Math.hypot(t%NC-this.px[i],(t/NC|0)-this.py[i]);}if(d<bd){bd=d;best=o;}}
+    if(!this.rimT||this.rimT.length<NCELL)this.rimT=new Int32Array(NCELL);this.rimT.fill(-1);
+    parts.forEach((i,k)=>this.rimT[i]=rim[(k+best)%n]);}
+  splash(k=1){for(let i=0;i<this.N;i++){if(this.pin[i])continue;
+    this.vx[i]+=k*((Math.random()-.5)*14-this.gx*10);this.vy[i]+=k*((Math.random()-.5)*14-this.gy*16);}}
+  splatCrisp(){
+    const{field,boost,disp,px,py,pin}=this;field.fill(0);boost.fill(0);
+    for(let i=0;i<this.N;i++){if(this.hidden[i]&&pin[i]===1)continue;const c=Math.round(px[i]),r=Math.round(py[i]);
+      if(c>=0&&c<NC&&r>=0&&r<NR&&mask[r*NC+c]){field[r*NC+c]+=1;if(pin[i])boost[r*NC+c]+=1;}}
+    for(const k of cellList){const t=Math.min(1,field[k]);disp[k]+=(t-disp[k])*.3;}
+  }
+  splat(look){
+    const{field,boost,disp,px,py,pin}=this;field.fill(0);boost.fill(0);
+    for(let i=0;i<this.N;i++){
+      const c0=Math.floor(px[i]),r0=Math.floor(py[i]),fx=px[i]-c0,fy=py[i]-r0;
+      const w=[[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]];
+      for(const[dc,dr,ww]of w){const c=c0+dc,r=r0+dr;if(c>=0&&c<NC&&r>=0&&r<NR&&mask[r*NC+c]){field[r*NC+c]+=ww;if(pin[i])boost[r*NC+c]+=ww;}}
+    }
+    for(const k of cellList){const t=look==='hard'?(field[k]>.45?1:0):Math.min(1,field[k]*1.25);disp[k]+=(t-disp[k])*(look==='hard'?1:.35);}
+  }
+  /* the dots already holding a shape travel straight into the digits; spare ones sink back, missing ones rise from the water */
+  morphToNumber(n,now){
+    const tg=this.digitCells(n),held=[],free=[];
+    for(let i=0;i<this.N;i++)(this.pin[i]===1||this.pin[i]===2?held:this.pin[i]?[]:free).push(i);
+    const used=new Set();this.popStart=now;this.popDur=.85;this.ease=smooth;
+    const near=(pool,c,r)=>{let b=-1,bd=1e9;for(const i of pool){if(used.has(i))continue;const d=(this.px[i]-c)**2+(this.py[i]-r)**2;if(d<bd){bd=d;b=i;}}return b;};
+    tg.sort((a,b)=>a[1]-b[1]||a[0]-b[0]).forEach(([c,r],k)=>{let i=near(held,c,r);if(i<0)i=near(free,c,r);if(i<0)return;used.add(i);
+      this.pin[i]=1;this.sx[i]=this.px[i];this.sy[i]=this.py[i];this.tx[i]=c;this.ty[i]=r;this.dl[i]=k*.006;this.hidden[i]=0;this.rel[i]=Infinity;});
+    for(const i of held)if(!used.has(i)){this.pin[i]=0;this.vx[i]=(Math.random()-.5)*.8;this.vy[i]=.5;}
+  }
+  releaseAll(){for(let i=0;i<this.N;i++)if(this.pin[i]){this.pin[i]=0;this.vx[i]=(Math.random()-.5);this.vy[i]=1;}}
+  /* pins: 1 travelling into a shape, 2 holding it, 4 riding the ripple */
+  travel(pairs,now,dur,from,relAt,ease=backOut){
+    this.popStart=now;this.popDur=dur;this.ease=ease;
+    for(const[i,c,r,delay]of pairs){this.pin[i]=1;this.tx[i]=c;this.ty[i]=r;
+      this.sx[i]=from?from[0]:this.px[i];this.sy[i]=from?from[1]:this.py[i];if(from){this.px[i]=from[0];this.py[i]=from[1];}
+      this.dl[i]=delay;this.rel[i]=relAt(c,r);}
+  }
+  /* the count pops out of the contact point, grows into place, holds */
+  formNumber(n,now,origin){
+    this.releaseAll();
+    const str=String(Math.min(999,n)),len=str.length,tw=len*5+(len-1)*2;
+    const top=11,mid=12.5;
+    const c0=Math.round(mid-tw/2+.5),tg=[];
+    [...str].forEach((ch,d)=>{const f=FONT[ch],on=(x,y)=>x>=0&&x<3&&y>=0&&y<5&&f[y*3+x]==='1',set=new Set();
+      for(let fy=0;fy<5;fy++)for(let fx=0;fx<3;fx++)if(on(fx,fy)){set.add(fx*2+','+fy*2);
+        if(on(fx+1,fy))set.add((fx*2+1)+','+fy*2);if(on(fx,fy+1))set.add(fx*2+','+(fy*2+1));}
+      for(const p of set){const[x,y]=p.split(',').map(Number),c=c0+d*7+x,r=top+y;if(inside(c,r))tg.push([c,r]);}});
+    const order=[...Array(this.N).keys()].sort((i,j)=>((this.px[i]-origin[0])**2+(this.py[i]-origin[1])**2)-((this.px[j]-origin[0])**2+(this.py[j]-origin[1])**2));
+    const pairs=tg.slice(0,order.length).map(([c,r],k)=>[order[k],c,r,Math.hypot(c-origin[0],r-origin[1])*.012]);
+    this.travel(pairs,now,POP_DUR,origin,(c,r)=>now+POP_DUR+.35+NUM_HOLD+(top+8-r)*.05+Math.random()*.05);
+  }
+  /* O or X: the ocean flows into the symbol and holds until the next shake */
+  formShape(kind,now){
+    this.releaseAll();
+    const[cx,cy]=SHAPE_C,R=SHAPE_R,seg=(x,y,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));return[Math.hypot(x-ax-t*dx,y-ay-t*dy),t];};
+    /* each dot gets a stroke position 0..1, the symbol is drawn in that order like a pen */
+    let cells;
+    if(kind==='O'){
+      cells=cellList.map(k=>[k%NC,k/NC|0]).filter(([x,y])=>Math.abs(Math.hypot(x-cx,y-cy)-R)<=1.25)
+        .map(([x,y])=>[x,y,((Math.atan2(x-cx,-(y-cy))+2*Math.PI)%(2*Math.PI))/(2*Math.PI)]);
+    }else{
+      cells=[];for(const k of cellList){const x=k%NC,y=k/NC|0,r=R-1,[d1,t1]=seg(x,y,cx-r,cy-r,cx+r,cy+r),[d2,t2]=seg(x,y,cx+r,cy-r,cx-r,cy+r);
+        if(d1<=1)cells.push([x,y,t1*.5]);else if(d2<=1)cells.push([x,y,.5+t2*.5]);}
+    }
+    cells.sort((a,b)=>a[2]-b[2]);
+    const ang=(x,y)=>Math.atan2(x-cx,-(y-cy));
+    const parts=[...Array(this.N).keys()].sort((i,j)=>ang(this.px[i],this.py[i])-ang(this.px[j],this.py[j]));
+    /* every drop joins the symbol, extra drops stack on the same dots */
+    this.travel(parts.map((i,k)=>{const c=cells[Math.floor(k*cells.length/parts.length)];return[i,c[0],c[1],c[2]*DRAW_TIME];}),
+      now,.55,null,()=>Infinity,smooth);
+  }
+  startRipple(c,now){
+    this.rippling=true;this.ripC=c;this.ripT0=now;this.ripBase=Math.atan2(CY-c[1],CX-c[0]);
+    this.rMax=Math.max(...cellList.map(k=>Math.hypot((k%NC)-c[0],(k/NC|0)-c[1])))+2;
+    for(let i=0;i<this.N;i++)if(!this.pin[i])this.toRipple(i);
+  }
+  toRipple(i){this.pin[i]=4;this.an[i]=this.ripBase+(Math.random()-.5)*3.6;this.ph[i]=Math.floor(Math.random()*RIP_RINGS)+Math.random()*.3;this.dl[i]=-1;}
+  stopRipple(){this.rippling=false;
+    for(let i=0;i<this.N;i++)if(this.pin[i]){this.pin[i]=0;this.vx[i]=(Math.random()-.5)*1.5;this.vy[i]=Math.random()*2;}}
+  /* thin digit targets for n, in this device's frame */
+  digitCells(n){
+    {const id=this===B?sendNow():this===A?getsNow():'count';if(!forceDigits&&id!=='count')return cellsFor(id);}
+    const str=String(Math.min(999,n)),len=str.length,tw=len*5+(len-1)*2,top=SHAPE_C[1]-4,c0=Math.round(SHAPE_C[0]-(tw-1)/2),tg=[];
+    [...str].forEach((ch,d)=>{const f=FONT[ch],on=(x,y)=>x>=0&&x<3&&y>=0&&y<5&&f[y*3+x]==='1',set=new Set();
+      for(let fy=0;fy<5;fy++)for(let fx=0;fx<3;fx++)if(on(fx,fy)){set.add(fx*2+','+fy*2);
+        if(on(fx+1,fy))set.add((fx*2+1)+','+fy*2);if(on(fx,fy+1))set.add(fx*2+','+(fy*2+1));}
+      for(const p of set){const[x,y]=p.split(',').map(Number),c=c0+d*7+x,r=top+y;if(inside(c,r))tg.push([c,r]);}});
+    return tg;}
+  /* dots nearest the tip leave first and accelerate into it, forming a stream */
+  sendOut(count,now){
+    this.sendStart=now;
+    const free=[...Array(this.N).keys()].filter(i=>!this.pin[i])
+      .sort((i,j)=>Math.hypot(this.px[i]-CONTACT[0],this.py[i]-CONTACT[1])-Math.hypot(this.px[j]-CONTACT[0],this.py[j]-CONTACT[1])).slice(0,count);
+    free.forEach((i,k)=>{this.pin[i]=5;this.sx[i]=this.px[i];this.sy[i]=this.py[i];this.dl[i]=k*STREAM_GAP;});
+  }
+  /* arriving dots enter at the tip and flow into the digits, far dots first */
+  prepareInbox(n,now){
+    this.inbox=this.digitCells(n).sort((a,b)=>Math.hypot(b[0]-CONTACT[0],b[1]-CONTACT[1])-Math.hypot(a[0]-CONTACT[0],a[1]-CONTACT[1]));
+    this.popStart=now;this.popDur=FORM_TIME;this.ease=smooth;this.inboxDone=0;
+  }
+  receive(k,now){
+    for(let q=0;q<k&&this.N<NCELL;q++){
+      const t=this.inbox[this.inboxDone++],i=this.N++;
+      if(!t){this.px[i]=CONTACT[0];this.py[i]=CONTACT[1];const a=Math.atan2(CY-CONTACT[1],CX-CONTACT[0])+(Math.random()-.5)*1.6,sp=4+Math.random()*8;
+        this.vx[i]=Math.cos(a)*sp;this.vy[i]=Math.sin(a)*sp;this.pin[i]=0;continue;}
+      this.px[i]=this.sx[i]=CONTACT[0];this.py[i]=this.sy[i]=CONTACT[1];this.vx[i]=this.vy[i]=0;
+      this.pin[i]=1;this.tx[i]=t[0];this.ty[i]=t[1];this.dl[i]=now-this.popStart;
+      this.rel[i]=now+FORM_TIME+NUM_HOLD+(this.inbox.length-this.inboxDone)*STREAM_GAP+(19-t[1])*.03;}
+  }
+  leakNumber(n,now,delay){
+    const tg=this.digitCells(n).sort((a,b)=>Math.hypot(b[0]-CONTACT[0],b[1]-CONTACT[1])-Math.hypot(a[0]-CONTACT[0],a[1]-CONTACT[1]));
+    const free=[...Array(this.N).keys()].filter(i=>!this.pin[i]).sort(()=>Math.random()-.5);
+    this.popStart=now;this.popDur=LEAK_TRAVEL;this.ease=smooth;
+    tg.forEach(([c,r],k)=>{const i=free[k];if(i===undefined)return;
+      this.pin[i]=1;this.sx[i]=this.px[i]=CONTACT[0];this.sy[i]=this.py[i]=CONTACT[1];this.tx[i]=c;this.ty[i]=r;
+      this.dl[i]=delay+k*LEAK_GAP;this.rel[i]=Infinity;});
+  }
+  removeAt(i){const j=--this.N;
+    for(const key of['px','py','ox','oy','vx','vy','tx','ty','rel','dl','sx','sy','an','ph','pin'])this[key][i]=this[key][j];}
+  updatePins(now,dt){const{pin,rel,px,py,tx,ty,vx,vy,dl,sx,sy,an,ph}=this;
+    let arrived=0;
+    for(let i=this.N-1;i>=0;i--)if(pin[i]===5){
+      const e=Math.max(0,Math.min(1,(now-this.sendStart-dl[i])/FLY_TIME)),k=e*e*e;
+      px[i]=sx[i]+(CONTACT[0]-sx[i])*k;py[i]=sy[i]+(CONTACT[1]-sy[i])*k;
+      if(e>=1){this.removeAt(i);arrived++;}}
+    this.arrived=arrived;
+    const spacing=this.rMax/RIP_RINGS;
+    for(let i=0;i<this.N;i++){if(!pin[i])continue;
+      if(pin[i]===1){const raw=(now-this.popStart-dl[i])/this.popDur,e=Math.max(0,Math.min(1,raw)),k=this.ease(e);this.hidden[i]=raw<0?1:0;
+        px[i]=sx[i]+(tx[i]-sx[i])*k;py[i]=sy[i]+(ty[i]-sy[i])*k;if(e>=1)pin[i]=2;}
+      else if(pin[i]===2){px[i]=tx[i];py[i]=ty[i];}
+      else if(pin[i]===4){   /* the water itself forms rings that travel out from the contact */
+        const r=((now-this.ripT0)*RIP_SPEED+ph[i]*spacing)%this.rMax;
+        const x=this.ripC[0]+Math.cos(an[i])*r,y=this.ripC[1]+Math.sin(an[i])*r;
+        if(r<dl[i]){px[i]=x;py[i]=y;}else{const f=Math.min(1,dt*9);px[i]+=(x-px[i])*f;py[i]+=(y-py[i])*f;}
+        dl[i]=r;}
+      if((pin[i]===1||pin[i]===2)&&now>=rel[i]){
+        if(this.rippling)this.toRipple(i);else{pin[i]=0;vx[i]=(Math.random()-.5)*.8;vy[i]=.5;}}}}
+}
+const LEAK_GAP=.028,LEAK_TRAVEL=.55,LEAK_DELAY=.45,STREAM_EXTRA=45,STREAM_GAP=.014,FLY_TIME=.42,FORM_TIME=.6,NUM_HOLD=.9,RIP_SPEED=7,RIP_RINGS=4;
+const SHAPE_C=(()=>{let x=0,y=0;for(const k of cellList){x+=k%NC;y+=k/NC|0;}return[Math.round(x/NCELL),Math.round(y/NCELL)];})();
+const SHAPE_R=6,DRAW_TIME=.9;
+/* LEDs ordered from the outermost (nearest the shell edge) inward, for the centrifugal spread */
+const RIM_ORDER=(()=>{const d=new Map(cellList.map(k=>[k,Math.min(...EDGE_PTS.map(([x,y])=>Math.hypot(x-k%NC,y-(k/NC|0))))]));
+  return cellList.slice().sort((a,b)=>d.get(a)-d.get(b));})();
+function smooth(t){return t<.5?4*t*t*t:1-(-2*t+2)**3/2;}
+const POP_DUR=.5;
+function backOut(t){const c=1.9;return 1+(c+1)*(t-1)**3+c*(t-1)**2;}
+
+/* ===== rendering ===== */
+const stage=document.getElementById('stage'),cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,Hh=0,dpr=1,paper='#fbfbf9';
+function readColors(){paper=getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();}
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=stage.clientWidth;Hh=stage.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr;}
+const FINISH={
+  charcoal:{hi:'#4b4b52',lo:'#2d2d32',rim:'rgba(255,255,255,.10)',shell:'#3b3b41',edge:'#26262a',off:[72,72,79],on:[255,244,214],glow:[255,228,160],ga:.16},
+  stone:{hi:'#bebcb5',lo:'#97958f',rim:'rgba(255,255,255,.45)',shell:'#bebdb7',edge:'#9f9e98',off:[176,175,169],on:[255,255,252],glow:[255,255,255],ga:.18},
+  /* rough matte plastic, medium-depth bodies so the light always has a backdrop.
+     on = LED colour at the edges of the display, core = colour toward the centre; both stay pale and warm/cool, never saturated */
+  lavender:{hi:'#9d8db8',lo:'#73648e',rim:'',shell:'#887aa3',edge:'#5f5277',off:[0,0,0],on:[242,232,255],glow:[226,208,255],ga:.24,grain:.14},
+  eucalyptus:{hi:'#809b89',lo:'#5a7363',rim:'',shell:'#6d8776',edge:'#4b6153',off:[0,0,0],on:[255,247,232],core:[255,222,158],glow:[255,238,214],coreGlow:[255,208,138],ga:.24,grain:.14},
+  slate:{hi:'#7187a4',lo:'#4b5f7a',rim:'',shell:'#5f7390',edge:'#3f5068',off:[0,0,0],on:[200,238,250],core:[250,252,255],glow:[186,228,250],coreGlow:[236,246,255],ga:.26,grain:.14},
+  terracotta:{hi:'#b87259',lo:'#8b4d3c',rim:'',shell:'#a15f4a',edge:'#74402f',off:[0,0,0],on:[255,244,228],core:[255,216,194],glow:[255,232,212],coreGlow:[255,204,178],ga:.24,grain:.14},
+  petrol:{hi:'#416d74',lo:'#274a51',rim:'',shell:'#345b62',edge:'#1f3c42',off:[0,0,0],on:[232,255,244],core:[178,240,234],glow:[214,255,238],coreGlow:[160,232,226],ga:.26,grain:.14},
+  plum:{hi:'#87586f',lo:'#5f3a4d',rim:'',shell:'#73485e',edge:'#4f2f40',off:[0,0,0],on:[255,244,234],core:[255,206,212],glow:[255,232,222],coreGlow:[255,192,200],ga:.24,grain:.14},
+  taupe:{hi:'#a39383',lo:'#7b6b5e',rim:'',shell:'#8f7f71',edge:'#66584c',off:[0,0,0],on:[255,242,222],glow:[255,232,206],ga:.24,grain:.14},
+  ochre:{hi:'#b78a4c',lo:'#8c6431',rim:'',shell:'#a1773e',edge:'#734f24',off:[0,0,0],on:[255,244,226],glow:[255,232,204],ga:.24,grain:.14}};
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),TINT_R=11;
+/* fine grain for the matte finishes: one tile of light and dark speckle at device-pixel size */
+let grainPat=null;
+function grainPattern(){if(grainPat)return grainPat;const n=128,c=document.createElement('canvas');c.width=c.height=n;
+  const g=c.getContext('2d'),im=g.createImageData(n,n);
+  for(let i=0;i<n*n;i++){const v=Math.random(),l=v>.5?255:0;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=l;im.data[i*4+3]=Math.abs(v-.5)*2*255|0;}
+  g.putImageData(im,0,0);grainPat=ctx.createPattern(c,'repeat');
+  if(grainPat.setTransform)grainPat.setTransform(new DOMMatrix().scale(1/dpr));return grainPat;}
+/* soft LED halo: one radial falloff per light colour, scaled to each dot when drawn */
+const glowCache=new Map();
+function glowSprite(rgb){const key=String(rgb);let s=glowCache.get(key);if(s)return s;
+  const n=64,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),gr=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+  gr.addColorStop(0,`rgba(${rgb},1)`);gr.addColorStop(.3,`rgba(${rgb},.45)`);gr.addColorStop(.65,`rgba(${rgb},.12)`);gr.addColorStop(1,`rgba(${rgb},0)`);
+  g.fillStyle=gr;g.fillRect(0,0,n,n);glowCache.set(key,c);return c;}
+const DEVICE_SCALE=.66;
+let finish='stone',look='soft',showAll=false,bright=.6;
+function outlinePath(S){
+  const n=OUT.length,P=OUT.map(([x,y])=>[(x-CX)*S,(y-CY)*S]);
+  ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);
+  for(let i=0;i<n;i++){const p0=P[(i-1+n)%n],p1=P[i],p2=P[(i+1)%n],p3=P[(i+2)%n];
+    ctx.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,p2[0],p2[1]);}
+  ctx.closePath();
+}
+/* factor(k) -> [brightness multiplier, extra glow 0..1] */
+function drawVessel(V,x0,y0,ang,S,withStick,factor){
+  const F=FINISH[finish],P=([x,y])=>[(x-CX)*S,(y-CY)*S];
+  ctx.save();ctx.translate(x0,y0);ctx.rotate(ang);
+  if(withStick){   /* the stick is shaded like the body: soft cylinder, same shadow, no outline */
+    const[a,b]=[P(STICK_EDGE),P(STICK_OUT)],L=Math.hypot(b[0]-a[0],b[1]-a[1]),w=S*1.45,r=S*.28;
+    ctx.save();ctx.translate(a[0],a[1]);ctx.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));
+    ctx.shadowColor='rgba(0,0,0,.16)';ctx.shadowBlur=S*1.4;ctx.shadowOffsetY=S*.45;
+    const g=ctx.createLinearGradient(0,-w/2,0,w/2);
+    g.addColorStop(0,'#d9d7d1');g.addColorStop(.35,'#f6f5f1');g.addColorStop(.6,'#eceae5');g.addColorStop(1,'#c4c2bb');
+    ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(-S*2,-w/2,L+S*2,w,[0,r,r,0]);ctx.fill();
+    ctx.restore();}
+  const gr=ctx.createLinearGradient((MINX-CX)*S,(MINY-CY)*S,(MAXX-CX)*S,(MAXY-CY)*S);gr.addColorStop(0,F.hi);gr.addColorStop(1,F.lo);
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=S*1.6;ctx.shadowOffsetY=S*.5;
+  outlinePath(S);ctx.fillStyle=gr;ctx.fill();ctx.restore();
+  {   /* shared fine-matte polymer for every finish: broad soft highlight, gradual shading, soft edge falloff, grain kept below notice */
+    const big=[-VW*S,-VH*S,VW*S*2,VH*S*2];
+    ctx.save();outlinePath(S);ctx.clip();
+    const hx=(MINX-CX)*S*.35,hy=(MINY-CY)*S*.45,hl=ctx.createRadialGradient(hx,hy,0,hx,hy,VH*S*.75);
+    hl.addColorStop(0,'rgba(255,255,255,.16)');hl.addColorStop(.5,'rgba(255,255,255,.05)');hl.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=hl;ctx.fillRect(...big);
+    const sx=(MAXX-CX)*S*.4,sy=(MAXY-CY)*S*.5,sd=ctx.createRadialGradient(sx,sy,0,sx,sy,VH*S*.6);
+    sd.addColorStop(0,'rgba(0,0,0,.10)');sd.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=sd;ctx.fillRect(...big);
+    ctx.strokeStyle='rgba(0,0,0,.035)';for(const lw of[.8,1.6,2.6,3.8]){ctx.lineWidth=S*lw;outlinePath(S);ctx.stroke();}
+    ctx.globalAlpha=.02;ctx.fillStyle=grainPattern();ctx.fillRect(...big);ctx.globalAlpha=1;
+    ctx.restore();}
+  /* one LED colour across the whole display; where a finish has a pair, it is blended into a single tone */
+  const LC=ledColor(),tint=()=>LC;
+  const R=S*.32,pos=k=>P([k%NC,k/NC|0]);
+  if(showAll){ctx.fillStyle=showAll===true?`rgb(${F.off})`:showAll;for(const k of cellList){const[x,y]=pos(k);ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();}}
+  const lit=[];
+  for(const k of cellList){const[f,w0,add=0]=factor?factor(k):[1,0],w=Math.max(w0,Math.min(1,V.boost[k])*.6),b=Math.min(1,(V.view||V.disp)[k]*f+add);if(b>.04)lit.push([k,b,w]);}
+  const halo=glowSprite(tint()[1]);   /* the haze lives in the light: a soft diffused halo behind each defined dot */
+  for(const[k,b,w]of lit){const[x,y]=pos(k),hr=R*(2.2+w*.4);
+    ctx.globalAlpha=Math.min(1,F.ga*1.3*b*bright*(1+w*1.2));ctx.drawImage(halo,x-hr,y-hr,hr*2,hr*2);}
+  ctx.globalAlpha=1;
+  for(const[k,b,w]of lit){const[x,y]=pos(k);
+    ctx.fillStyle=`rgba(${tint(k)[0]},${Math.min(1,b*(.35+.65*bright)*(1+w*.25))})`;ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();}
+  ctx.restore();
+}
+function fitScale(a,withStick){const c=Math.cos(a),s=Math.sin(a);let mx=0,my=0;
+  for(const[x,y]of withStick?OUT.concat([STICK_OUT]):OUT){const dx=x-CX,dy=y-CY;mx=Math.max(mx,Math.abs(dx*c-dy*s));my=Math.max(my,Math.abs(dx*s+dy*c));}
+  return Math.min((W/2-8)/(mx+.4),(Hh/2-8)/(my+.4))*DEVICE_SCALE;}
+
+/* ===== state ===== */
+const V=new Vessel(),A=new Vessel(),B=new Vessel();
+/* spin speed (rad/s) where the light starts to spread, and how hard it is flung at full speed */
+const CF_START=2.5,CF_GAIN=2.5,CF_MAX=90;
+let spinRate=0;
+let mode='drag',angle=0,omega=0,dragging=null,pull=null,lastTap=0,phoneG=null,gain=3.5,baseFill=.3,S=1;
+const hint=document.getElementById('hint');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ----- session: insert, heat, inhale, release, drain ----- */
+const HEAT_DUR=4,BUDGET=24;
+let stick='out',heatT=0,used=0,inhaling=false,level=1,baseN=0;
+const stickBtn=document.getElementById('stick'),stickBar=document.getElementById('stickBar'),stickPct=document.getElementById('stickPct');
+function sessionHint(){if(mode!=='smoke')return;const left=Math.max(0,Math.round((1-used/BUDGET)*100));
+  stickBar.style.width=(stick==='out'?0:left)+'%';stickPct.textContent=stick==='out'?'0':left;
+  $('sessStatus').textContent={out:'No stick',heating:'Heating',ready:inhaling?'Inhaling':'Ready',done:'Finished'}[stick];$('puffs').textContent=puffs;
+  hint.textContent={out:'Insert the stick to start heating.',heating:'Heating…',
+    ready:'Ready. Hold the device to inhale, let go to exhale.',done:'Stick finished. Remove it.'}[stick];
+  stickBtn.textContent=stick==='out'?'Insert stick':'Remove stick';}
+stickBtn.onclick=()=>{if(stick==='out'){stick='heating';heatT=0;used=0;puffs=0;level=1;V.attract=null;V.spawn(baseFill);baseN=V.N;}
+  else{stick='out';inhaling=false;V.attract=null;flashT=9;level=1;V.spawn(baseFill);}sessionHint();};
+let puffs=0;
+function startInhale(){if(stick==='ready'){inhaling=true;puffs++;V.attract=STICK_IN;sessionHint();}}
+function endInhale(){if(!inhaling)return;inhaling=false;V.attract=null;
+  for(let i=0;i<V.N;i++){V.vy[i]+=4+Math.random()*3;V.vx[i]+=(Math.random()-.5)*2;}sessionHint();}
+/* out: the ocean as usual. insert: it fades away, then the light slowly fills back from the stick; when hot, two flashes */
+const FADE=.7,FLASH=1.1;let flashT=9;
+function sessionFactor(k){
+  if(stick==='out')return[1,0];
+  const d=Math.hypot((k%NC)-STICK_IN[0],(k/NC|0)-STICK_IN[1]);let f=1,w=0,add=0;
+  if(stick==='heating'){
+    if(heatT<FADE)f=1-heatT/FADE;
+    else{const h=Math.min(1,(heatT-FADE)/HEAT_DUR),r=h*48;f=Math.max(0,Math.min(1,(r-d)/4))*(.25+.75*h);w=Math.max(0,1-Math.abs(r-d-2)/4)*.5;}}
+  if(flashT<FLASH){const p=flashT/FLASH,s=Math.max(0,Math.sin(p*Math.PI*4));f*=1-s;}   /* the lit dots blink off twice */
+  if(inhaling)w=Math.max(w,Math.max(0,1-d/9)*.5);
+  return[f*level,w,add];}
+function sessionTick(dt){
+  if(stick==='heating'){heatT+=dt;for(let i=0;i<V.N;i++){V.vx[i]+=(Math.random()-.5)*60*dt;V.vy[i]+=(Math.random()-.5)*60*dt;}
+    if(heatT>=FADE+HEAT_DUR){stick='ready';flashT=0;sessionHint();}}
+  flashT+=dt;
+  if(inhaling){used+=dt;if(Math.round(used*10)%5===0)sessionHint();if(used>=BUDGET){endInhale();stick='done';sessionHint();}}
+  level+=((stick==='done'?0:1)-level)*Math.min(1,dt*3);
+  if(stick!=='out'){const rem=Math.max(0,1-used/BUDGET),want=Math.round(baseN*(stick==='done'?0:.15+.85*rem));if(V.N>want)V.N--;}
+}
+
+/* ----- tap: tip to tip, light gathers to the contact, heartbeat while touching ----- */
+const GAP_REST=8,GAP_MAX=14,FIELD=11,TAP_FILL=.3,MEET_ANGLE=1.0;   /* direction the first device's tip points, radians */
+const TIPV=[TIP[0]-CX,TIP[1]-CY],TIPL=Math.hypot(...TIPV),THETA_A=MEET_ANGLE-Math.atan2(TIPV[1],TIPV[0]);
+const U=[Math.cos(MEET_ANGLE),Math.sin(MEET_ANGLE)];
+let warps=[],frameNow=0,gap=GAP_REST,count=0,touching=false,auto=null,tapDrag=null,S2=1,beatT=0,seam=0;
+const bumpBtn=document.getElementById('bump');
+function tapHint(){if(mode!=='tap')return;
+  bumpBtn.textContent=touching?'Pull apart':'Bring together';$('encCount').textContent=count;
+  const f=typeof getsNow==='function'?(pendingNew||withFriend()):null,g=f?getsNow():'count';
+  hint.textContent=touching?(f&&g!=='count'?`${f.dev.split(' ·')[0].replace(/'s Ripple$/,'')} sent you ${patName(g).toLowerCase()}. Pull apart to let go.`:'Connected. Pull apart to let go.')
+    :'Tap the preview, or drag one device toward the other.';}
+function contact(now){
+  touching=true;count++;logMeet();bubbles=[{t0:now,maxR:12,dur:1.2,amp:1}];lastBubble=now;
+  for(const v of[A,B]){v.releaseAll();v.leakNumber(count,now,LEAK_DELAY);}
+  /* a heart shows first, then its own dots re-form into the meeting count */
+  clearTimeout(numberAfter);
+  const sym=[[A,getsNow()],[B,sendNow()]].filter(([,id])=>id!=='count').map(([v])=>v);
+  if(sym.length){const n=count;numberAfter=setTimeout(()=>{if(!touching||count!==n)return;
+    forceDigits=true;for(const v of sym)v.morphToNumber(n,frameNow);forceDigits=false;},3200);}
+  if(navigator.vibrate)navigator.vibrate(18);encUI();
+}
+/* pulled apart: the number lets go and drifts back into the field */
+function separate(){touching=false;bubbles=[];
+  for(const v of[A,B]){for(let i=0;i<v.N;i++){v.vx[i]*=.3;v.vy[i]*=.3;if(!v.pin[i])continue;v.pin[i]=0;v.hidden[i]=0;v.vx[i]=(Math.random()-.5)*1.5;v.vy[i]=0;}}
+  tapHint();}
+function moveTo(to){auto={t0:frameNow,from:gap,to,dur:to===0?.35:.5};}
+/* a bubble of light swells out of the contact point, then sinks back in; smaller ones follow while connected */
+let bubbles=[],lastBubble=0;
+function easeOut(t){return 1-(1-t)**3;}
+function bubbleLight(k,now){
+  if(!bubbles.length)return 0;const x=k%NC,y=k/NC|0,d=Math.hypot(x-CONTACT[0],y-CONTACT[1]);let a=0;
+  for(const b of bubbles){const e=(now-b.t0)/b.dur;if(e<0||e>1)continue;
+    const grow=easeOut(Math.min(1,e/.55)),shrink=e<.55?1:1-easeOut((e-.55)/.45),r=b.maxR*grow*(e<.55?1:.6+.4*shrink);
+    const rim=Math.exp(-(((d-r)/1.1)**2)),inner=d<r?.28*(1-d/Math.max(r,1)):0;
+    a+=(rim*.85+inner)*b.amp*shrink;}
+  return Math.min(1,a);}
+function bubblePush(dt,now){
+  for(const b of bubbles){const e=(now-b.t0)/b.dur;if(e<0||e>.55)continue;const r=b.maxR*easeOut(e/.55);
+    for(const v of[A,B])for(let i=0;i<v.N;i++){if(v.pin[i])continue;const dx=v.px[i]-CONTACT[0],dy=v.py[i]-CONTACT[1],d=Math.hypot(dx,dy)||1;
+      const w=Math.exp(-(((d-r)/1.6)**2))*b.amp;if(w>.05){v.vx[i]+=dx/d*w*60*dt;v.vy[i]+=dy/d*w*60*dt;}}}
+  bubbles=bubbles.filter(b=>now-b.t0<b.dur);
+}
+function tapTick(dt,now){
+  if(auto){const e=Math.min(1,(now-auto.t0)/auto.dur),k=auto.to===0?e*e*(3-2*e):1-(1-e)**3;gap=auto.from+(auto.to-auto.from)*k;if(e>=1)auto=null;}
+  if(gap<=.02&&!touching)contact(now);
+  if(touching&&gap>.6)separate();
+  const p=Math.max(0,Math.min(1,1-gap/FIELD));
+  seam+=((touching?.85+.15*Math.sin((now-beatT)*Math.PI*2/1.4):p**3*.35)-seam)*Math.min(1,dt*6);
+  for(const v of[A,B]){
+    const gs=touching?.12:Math.max(0,1-p*1.4);   /* each device's own down: rest at the bottom, rise to the top to meet */
+    v.gx=0;v.gy=gs;v.fx=0;v.pullPt=CONTACT;v.pullK=touching?.35:p**1.6*1.5;
+    if(touching||p>.05)for(let i=0;i<v.N;i++){if(v.pin[i])continue;v.vx[i]+=(Math.random()-.5)*9*dt*4;v.vy[i]+=(Math.random()-.5)*9*dt*4;}
+  }
+  if(touching&&now-lastBubble>=2){lastBubble=now;bubbles.push({t0:now,maxR:8,dur:1.5,amp:.55});}
+  bubblePush(dt,now);
+  A.updatePins(now,dt);B.updatePins(now,dt);
+}
+/* Apple style ripple: the wave bends what is already lit, like water passing over glass */
+const WARP_SPEED=22,WARP_LIFE=1.3,WARP_WIDTH=2.4,WARP_PUSH=2.6;
+function sampleDisp(D,x,y){const c0=Math.floor(x),r0=Math.floor(y),fx=x-c0,fy=y-r0;let v=0;
+  for(const[dc,dr,w]of[[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const c=c0+dc,r=r0+dr;
+    if(c>=0&&c<NC&&r>=0&&r<NR&&mask[r*NC+c])v+=D[r*NC+c]*w;}return v;}
+function warpView(V,now){
+  if(!warps.length){V.view=null;return;}
+  const out=V.view&&V.view.length?V.view:(V.view=new Float32Array(NC*NR));
+  for(const k of cellList){const x=k%NC,y=k/NC|0,dx=x-CONTACT[0],dy=y-CONTACT[1],d=Math.hypot(dx,dy)||1;
+    let off=0,lift=0;
+    for(const w of warps){const a=now-w.t0,r=a*WARP_SPEED,e=w.amp*(1-a/WARP_LIFE)**2,z=(d-r)/WARP_WIDTH;
+      const g=Math.exp(-z*z);off+=-z*g*WARP_PUSH*e*2;lift+=g*e;}   /* leading edge pulls, trailing edge pushes */
+    out[k]=Math.min(1,sampleDisp(V.disp,x+dx/d*off,y+dy/d*off)*(1+lift*.5));}
+}
+let swirlAfter=0;const SWIRL_C=SHAPE_C,SWIRL_R=6,SWIRL_SPIN=2.2;
+function tapLayout(){
+  const c=Math.cos(THETA_A),sn=Math.sin(THETA_A);let mx=0,my=0;
+  for(const[x,y]of OUT){const dx=x-CX,dy=y-CY,rx=dx*c-dy*sn,ry=dx*sn+dy*c,ox=U[0]*(TIPL+GAP_MAX/2),oy=U[1]*(TIPL+GAP_MAX/2);
+    mx=Math.max(mx,Math.abs(rx-ox),Math.abs(-rx+ox));my=Math.max(my,Math.abs(ry-oy),Math.abs(-ry+oy));}
+  S2=Math.min((W/2-10)/mx,(Hh/2-10)/my)*.86;
+  const k=(TIPL+gap/2)*S2;
+  return[[W/2-U[0]*k,Hh/2-U[1]*k],[W/2+U[0]*k,Hh/2+U[1]*k]];}
+function drawSeam(){
+  if(seam<.02)return;const r=S2*7,g=ctx.createRadialGradient(W/2,Hh/2,0,W/2,Hh/2,r);
+  g.addColorStop(0,`rgba(255,226,170,${.75*seam})`);g.addColorStop(.35,`rgba(255,206,130,${.32*seam})`);g.addColorStop(1,'rgba(255,200,120,0)');
+  ctx.save();ctx.globalCompositeOperation=paper.startsWith('#1')?'lighter':'source-over';
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(W/2,Hh/2,r,0,7);ctx.fill();ctx.restore();}
+bumpBtn.onclick=()=>moveTo(touching||gap<.5?GAP_REST:0);
+/* what flows into the other device on contact: the meeting count or a heart */
+let forceDigits=false,numberAfter=0;const BONDS=['New friend','Friends','Close friends','Partner'];
+function heartCells(){const[cx,cy]=SHAPE_C,tg=[],P=[],k0=.46;
+  for(let i=0;i<120;i++){const t=i/120*Math.PI*2;P.push([cx+k0*16*Math.sin(t)**3,cy-.6-k0*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))]);}
+  for(const k of cellList){const c=k%NC,r=k/NC|0;if(P.some(([x,y])=>Math.hypot(x-c,y-r)<.62)&&inside(c,r))tg.push([c,r]);}
+  return tg;}
+document.getElementById('resetCount').onclick=()=>{count=0;const f=withFriend();if(f)f.met=0;encUI();};
+
+/* ----- O / X: shake to draw ----- */
+let shakeState=null,lastShakeGame=0;
+function shakeHint(){if(mode!=='shake')return;
+  hint.textContent=shakeState&&shakeState.phase==='churn'?'Drawing…':(motionOn&&events?'Shake your phone to draw.':'Shake your phone, or tap the preview, to draw.');}
+const history=[];let draws=0;
+function drawHistory(){document.getElementById('history').innerHTML=history.length?history.map((k,i)=>`<span class="glyph${i===0?' latest':''}" aria-label="${k}">${k==='O'?'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>':'<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'}</span>`).join(''):'<span class="empty">Your draws will appear here.</span>';}
+function doShake(now){
+  if(now-lastShakeGame<.9)return;lastShakeGame=now;
+  V.releaseAll();
+  for(let i=0;i<V.N;i++){V.vx[i]+=(Math.random()-.5)*10;V.vy[i]+=-4-Math.random()*8;}   /* the ocean lifts off the floor */
+  shakeState={phase:'churn',t0:now,kind:Math.random()<.5?'O':'X'};
+  if(navigator.vibrate)navigator.vibrate([12,40,12]);shakeHint();
+}
+function shakeTick(dt,now){
+  if(shakeState&&shakeState.phase==='churn'){
+    for(let i=0;i<V.N;i++){V.vx[i]+=(Math.random()-.5)*30*dt;V.vy[i]+=(Math.random()-.5)*30*dt;V.vx[i]*=.96;V.vy[i]*=.96;}
+    if(now-shakeState.t0>.6){V.formShape(shakeState.kind,now);shakeState.phase='hold';history.unshift(shakeState.kind);$('lastDraw').textContent=shakeState.kind;$('drawCount').textContent=++draws;history.length=Math.min(history.length,7);drawHistory();shakeHint();}}
+  V.updatePins(now,dt);
+}
+document.getElementById('shakeBtn').onclick=()=>doShake(frameNow);
+
+/* ----- pointer ----- */
+function pAngle(e){const b=stage.getBoundingClientRect();return Math.atan2(e.clientY-b.top-Hh/2,e.clientX-b.left-W/2);}
+function pPos(e){const b=stage.getBoundingClientRect();return[e.clientX-b.left-W/2,e.clientY-b.top-Hh/2];}
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+stage.addEventListener('pointerdown',e=>{
+  e.preventDefault();stage.setPointerCapture(e.pointerId);const now=performance.now();
+  if(mode==='smoke'){startInhale();return;}
+  if(mode==='tap'){tapDrag={x:e.clientX,y:e.clientY,gap0:gap,moved:false};return;}
+  if(mode==='shake'){doShake(frameNow);return;}
+  if(mode==='spin'){if(now-lastTap<300){angle=0;omega=0;}lastTap=now;dragging={a:pAngle(e),t:now};omega=0;return;}
+  pull=pPos(e);
+});
+stage.addEventListener('pointermove',e=>{
+  if(tapDrag){const dx=e.clientX-tapDrag.x,dy=e.clientY-tapDrag.y;if(Math.hypot(dx,dy)>6)tapDrag.moved=true;
+    if(tapDrag.moved&&!auto){const b=stage.getBoundingClientRect(),side=Math.sign((tapDrag.x-b.left-W/2)*U[0]+(tapDrag.y-b.top-Hh/2)*U[1])||1;
+      gap=Math.max(0,Math.min(GAP_MAX,tapDrag.gap0+side*2*(dx*U[0]+dy*U[1])/S2));}return;}
+  if(pull){pull=pPos(e);return;}
+  if(!dragging)return;
+  const a=pAngle(e),now=performance.now();let d=a-dragging.a;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;
+  angle+=d;const dt=Math.max(1,now-dragging.t)/1000;omega=omega*.5+(d/dt)*.5;dragging={a,t:now};
+});
+['pointerup','pointercancel'].forEach(ev=>stage.addEventListener(ev,()=>{
+  endInhale();dragging=null;pull=null;
+  if(tapDrag){if(!tapDrag.moved&&!auto)bumpBtn.click();tapDrag=null;}
+}));
+stage.addEventListener('keyup',e=>{if(e.key===' ')endInhale();});
+stage.addEventListener('keydown',e=>{
+  if(mode==='smoke'&&e.key===' '){startInhale();e.preventDefault();return;}
+  if(mode==='tap'&&(e.key===' '||e.key==='Enter')){bumpBtn.click();e.preventDefault();return;}
+  if(mode==='shake'&&(e.key===' '||e.key==='Enter')){doShake(frameNow);e.preventDefault();return;}
+  if(mode!=='spin')return;
+  if(e.key==='ArrowLeft'){angle-=.15;e.preventDefault();}
+  if(e.key==='ArrowRight'){angle+=.15;e.preventDefault();}
+});
+
+/* ----- phone motion ----- */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const embedded=(()=>{try{return self!==top}catch(_){return true}})();
+let motionOn=false,events=0,lastShake=0;
+function onMotion(e){events++;
+  const g=e.accelerationIncludingGravity;
+  if(g&&g.x!=null){let x=g.x/9.81,y=-g.y/9.81;if(!IOS){x=-x;y=-y;}
+    const a=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*Math.PI/180;
+    const sx=x*Math.cos(a)+y*Math.sin(a),sy=-x*Math.sin(a)+y*Math.cos(a),m=Math.hypot(sx,sy);
+    phoneG=m>.03?(k=>[sx/m*k,sy/m*k])(Math.min(1.8,Math.max(.35,m*gain/1.5))):[0,.15];}
+  const ac=e.acceleration;if(!ac||ac.x==null)return;
+  const mm=Math.hypot(ac.x,ac.y,ac.z),now=performance.now();
+  if(mode==='phone'&&mm>8&&now-lastShake>250){lastShake=now;V.splash(Math.min(2.5,mm/8));}
+  if(mode==='shake'&&mm>13)doShake(frameNow);}
+async function enableMotion(){
+  if(motionOn)return;
+  if(typeof DeviceMotionEvent==='undefined'){hint.textContent='No motion sensor here. Switch to Touch or Spin.';return;}
+  try{if(typeof DeviceMotionEvent.requestPermission==='function'){const p=await DeviceMotionEvent.requestPermission();
+      if(p!=='granted'){hint.textContent='Motion access was declined. Close Safari fully and reopen the link to be asked again.';return;}}}
+  catch(err){hint.textContent=embedded?'Motion is blocked because this page is embedded. Open it on its own page.':'Motion request failed: '+err.message;return;}
+  addEventListener('devicemotion',onMotion);motionOn=true;if(mode==='phone')hint.textContent='Waiting for sensor data…';
+  setTimeout(()=>{if(mode==='shake'){shakeHint();return;}if(mode!=='phone')return;hint.textContent=events?'Sensor live. Lock rotation, then tilt and spin your phone. Shake to splash.':
+    (embedded?'No sensor data. This view blocks motion.':'No sensor data. Check Settings, Safari, Motion and Orientation Access.');},1200);}
+
+/* ----- controls ----- */
+const HINTS={drag:'Hold and drag to pull the light toward your finger.',spin:'Drag in a circle to turn it. Spin it fast to fling the light out to the edges. Double tap to set it upright.',phone:''};
+const $=id=>document.getElementById(id);
+function scatter(v){const s=cellList.slice().sort(()=>Math.random()-.5);for(let i=0;i<v.N;i++){const k=s[i];v.px[i]=k%NC;v.py[i]=k/NC|0;v.vx[i]=v.vy[i]=0;}}
+const TAB_OF={drag:'ocean',spin:'ocean',phone:'ocean',smoke:'smoke',tap:'tap',shake:'shake',custom:'custom'};
+let oceanSub='drag';
+function setMode(m){
+  if(mode==='smoke'&&m!=='smoke'){endInhale();stick='out';level=1;}
+  mode=m;omega=0;dragging=null;pull=null;tapDrag=null;auto=null;shakeState=null;touching=false;
+  const tab=TAB_OF[m];if(tab==='ocean')oceanSub=m;
+  document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===tab));
+  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=!p.dataset.panel.split(' ').includes(tab));
+  document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===oceanSub));
+  $('gainRow').hidden=m!=='phone';
+  stage.setAttribute('aria-label',{drag:'LED ocean. Drag to pull the water.',spin:'LED ocean. Drag in a circle or use arrow keys to rotate.',
+    phone:'LED ocean controlled by your phone motion.',shake:'LED ocean. Press space to draw O or X.',smoke:'LED ocean. Hold to inhale.',tap:'Two devices. Press space to bring them together.'}[m]);
+  hint.textContent=HINTS[m]||'';
+  if(m==='phone'||m==='shake')enableMotion();
+  if(m==='shake'){shakeHint();drawHistory();}
+  if(m==='smoke')sessionHint();
+  if(m==='custom')custUI();
+  if(m==='tap'){gap=GAP_REST;seam=0;for(const v of[A,B]){v.gx=0;v.gy=1;v.spawn(TAP_FILL);}encUI();}
+  else{V.attract=null;V.pin.fill(0);V.spawn(baseFill);}
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setMode(b.dataset.tab==='ocean'?oceanSub:b.dataset.tab));
+/* finish: arrows either side of the device */
+const FINISHES=['stone','charcoal','lavender','eucalyptus','slate','terracotta','petrol','taupe'],
+  FNAME={stone:'Stone',charcoal:'Charcoal',lavender:'Dusty lavender',eucalyptus:'Eucalyptus',slate:'Slate blue',terracotta:'Terracotta',petrol:'Petrol',plum:'Dusty plum',taupe:'Warm taupe',ochre:'Ochre'},
+  FMAT={stone:'Fine matte · white light',charcoal:'Fine matte · warm light',lavender:'Fine matte · pale lilac light',eucalyptus:'Fine matte · soft amber-white light',
+    slate:'Fine matte · cool ice-white light',terracotta:'Fine matte · pale peach-ivory light',petrol:'Fine matte · pale aqua-mint light',
+    plum:'Fine matte · soft blush-white light',taupe:'Fine matte · warm white light',ochre:'Fine matte · warm white light'};
+const swatchBg=f=>FINISH[f].shell;   /* plain body colour, no highlight */
+function setFinish(f){finish=f;$('finishName').textContent=FNAME[f];$('finishSwatch').style.background=swatchBg(f);lightLabel();
+  document.querySelectorAll('.model').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f?'true':'false'));
+  $('stage').setAttribute('aria-description','Model: '+FNAME[f]);custUI();}
+/* model sheet: pick the finish you own */
+$('models').innerHTML=FINISHES.map(f=>`<button class="model" data-f="${f}" aria-pressed="false"><i style="background:${swatchBg(f)}"></i>${FNAME[f]}</button>`).join('');
+const sheet=$('modelSheet');
+function openSheet(on){sheet.hidden=!on;if(on)(sheet.querySelector('[aria-pressed="true"]')||sheet.querySelector('.model')).focus();else $('modelBtn').focus();}
+$('modelBtn').onclick=()=>openSheet(true);
+sheet.onclick=e=>{if(e.target===sheet)openSheet(false);};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)openSheet(false);});
+document.querySelectorAll('.model').forEach(b=>b.onclick=()=>{setFinish(b.dataset.f);setTimeout(()=>openSheet(false),180);});
+
+/* ===== customize: light colour, your pattern library, and who gets what ===== */
+const LIGHTS=[['auto','Model default',null],['warm','Warm white',[255,234,200]],['amber','Amber',[255,188,100]],['rose','Rose',[255,156,184]],
+  ['lilac','Lilac',[208,176,255]],['mint','Mint',[150,246,204]],['ice','Ice blue',[160,214,255]],['custom','Any colour',null]];
+let light='auto',custom=[255,128,96],custSub='light',pattern='heart';
+function defaultLight(){const F=FINISH[finish];return F.core?[mix(F.on,F.core,.5),mix(F.glow,F.coreGlow,.5)]:[F.on,F.glow];}
+function ledColor(){if(light==='custom')return[custom,custom];const L=LIGHTS.find(l=>l[0]===light);return L&&L[2]?[L[2],L[2]]:defaultLight();}
+const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+function lightName(){return light==='custom'?'Any colour '+hex(custom):LIGHTS.find(l=>l[0]===light)[1];}
+function lightLabel(){$('finishMat').textContent=light==='auto'?FMAT[finish]:'Fine matte · '+(light==='custom'?hex(custom):lightName().toLowerCase())+' light';}
+function lightRow(){
+  $('lightRow').innerHTML=LIGHTS.map(([id,name,c])=>{
+    const st=id==='auto'?`background:rgb(${defaultLight()[0]});--ring:${FINISH[finish].shell}`:c?`background:rgb(${c})`:'';
+    return `<button class="lc${id==='auto'?' def':''}${id==='custom'?' custom':''}" data-light="${id}" aria-label="${name}" aria-pressed="${id===light}" style="${st}">`+
+      (id==='custom'?`<i style="background:rgb(${custom})"></i>`:'')+'</button>';}).join('');
+  document.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>{light=b.dataset.light;lightLabel();custUI();
+    if(light==='custom')openColor(true);else V.splash(.6);});}
+
+/* any colour: hue around the wheel, saturation out from the centre, always full brightness for the LEDs */
+const wheel=$('wheel'),wg=wheel.getContext('2d'),colorSheet=$('colorSheet');
+function hsv(h,s,v){const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))));};return[f(5),f(3),f(1)];}
+function rgb2hs(c){const[r,g,b]=c.map(x=>x/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+  if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;}return[h,mx?d/mx:0];}
+let wheelImg=null;
+function drawWheel(){const n=480,c=n/2;
+  if(!wheelImg){wheelImg=wg.createImageData(n,n);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=x-c,dy=y-c,r=Math.hypot(dx,dy)/c;if(r>1)continue;
+      const[R,G,B]=hsv((Math.atan2(dy,dx)*180/Math.PI+360)%360,r,1);wheelImg.data.set([R,G,B,r>.99?Math.round((1-r)*100*255):255],(y*n+x)*4);}}
+  wg.putImageData(wheelImg,0,0);
+  const[h,sat]=rgb2hs(custom),a=h*Math.PI/180,px=c+Math.cos(a)*sat*c*.97,py=c+Math.sin(a)*sat*c*.97;
+  wg.lineWidth=6;wg.strokeStyle='#fff';wg.beginPath();wg.arc(px,py,17,0,7);wg.stroke();
+  wg.lineWidth=2;wg.strokeStyle='rgba(0,0,0,.35)';wg.beginPath();wg.arc(px,py,21,0,7);wg.stroke();
+  $('hexName').textContent=hex(custom);}
+function pickWheel(e){const b=wheel.getBoundingClientRect(),dx=(e.clientX-b.left)/b.width*2-1,dy=(e.clientY-b.top)/b.height*2-1;
+  custom=hsv((Math.atan2(dy,dx)*180/Math.PI+360)%360,Math.min(1,Math.hypot(dx,dy)),1);light='custom';drawWheel();lightLabel();custUI();}
+let wheelDrag=false;
+wheel.addEventListener('pointerdown',e=>{wheelDrag=true;wheel.setPointerCapture(e.pointerId);pickWheel(e);});
+wheel.addEventListener('pointermove',e=>{if(wheelDrag)pickWheel(e);});
+['pointerup','pointercancel'].forEach(ev=>wheel.addEventListener(ev,()=>wheelDrag=false));
+function openColor(on){colorSheet.hidden=!on;if(on)drawWheel();}
+$('colorDone').onclick=()=>openColor(false);colorSheet.onclick=e=>{if(e.target===colorSheet)openColor(false);};
+
+/* pattern library: built-in icons plus your own drawings, one LED per pixel, centred on the display */
+const ICONS={
+  heart:{name:'Heart'},
+  star:{name:'Star',bm:['....#....','....#....','...###...','#########','.#######.','..#####..','..##.##..','.##...##.','.#.....#.']},
+  moon:{name:'Moon',bm:['..####...','.###.....','###......','###......','###......','###......','###......','.###.....','..####...']},
+  wave:{name:'Wave',bm:['.##.......','#..#.....#','....#...#.','.....###..','..........','.##.......','#..#.....#','....#...#.','.....###..']},
+  spark:{name:'Sparkle',bm:['....#....','....#....','...###...','..#####..','#########','..#####..','...###...','....#....','....#....']}};
+const drawings=[];let drawN=0;
+/* patterns other people made on their own Ripples; you only ever receive these */
+const THEIRS={
+  hearts:{name:'Two hearts',bm:['.##.##......','#######.....','.#####.##.##','..###.######','...#...#####','........###.','.........#..']},
+  bolt:{name:'Lightning',bm:['....###','...###.','..###..','.######','....##.','...##..','..##...','.##....']},
+  flower:{name:'Flower',bm:['.#...#.','###.###','.#####.','..###..','.#####.','###.###','.#...#.']}};
+function iconCells(id){if(id==='heart')return heartCells();const bm=(ICONS[id]||THEIRS[id]).bm,h=bm.length,w=bm[0].length,tg=[];
+  const c0=Math.round(SHAPE_C[0]-(w-1)/2),r0=Math.round(SHAPE_C[1]-(h-1)/2);
+  bm.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch==='#'&&inside(c0+x,r0+y))tg.push([c0+x,r0+y]);}));return tg;}
+const allPatterns=()=>[...Object.keys(ICONS),...drawings.map(d=>d.id)];
+const curDrawing=()=>drawings.find(d=>d.id===pattern);
+function patName(id){return id==='count'?'Count':ICONS[id]?ICONS[id].name:THEIRS[id]?THEIRS[id].name:(drawings.find(d=>d.id===id)||{name:'Drawing'}).name;}
+function cellsFor(id){if(ICONS[id]||THEIRS[id])return iconCells(id);const d=drawings.find(x=>x.id===id);
+  return d&&d.cells.size?[...d.cells].map(k=>[k%NC,k/NC|0]):heartCells();}
+function countCells(n){forceDigits=true;const t=A.digitCells(n);forceDigits=false;return t;}
+function previewCells(id,n){return id==='count'?countCells(n||12):cellsFor(id);}
+/* a pattern as a little LED graphic: used on every chip, button and option */
+function drawDots(cv,cells,color){const g=cv.getContext('2d'),S0=cv.width;g.clearRect(0,0,S0,S0);if(!cells.length)return;
+  const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0+1,h=Math.max(...ys)-y0+1;
+  const p=S0*.74/Math.max(w,h,6),ox=(S0-w*p)/2,oy=(S0-h*p)/2;g.fillStyle=color;
+  for(const[c,r]of cells){g.beginPath();g.arc(ox+(c-x0+.5)*p,oy+(r-y0+.5)*p,p*.36,0,7);g.fill();}}
+const PENCIL='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5l3 3L7 16H4v-3z"/><path d="M15 1.5v4M13 3.5h4"/></svg>';
+function patRow(){
+  $('patRow').innerHTML=allPatterns().map(id=>`<button class="pat" data-pat="${id}" aria-label="${patName(id)}" aria-pressed="${id===pattern}"><canvas width="68" height="68"></canvas></button>`).join('')+
+    `<button class="pat add" id="newDraw" aria-label="New drawing">${PENCIL}</button>`;
+  document.querySelectorAll('#patRow [data-pat]').forEach(b=>{const id=b.dataset.pat,d=drawings.find(x=>x.id===id);
+    drawDots(b.querySelector('canvas'),d&&!d.cells.size?[]:previewCells(id),getComputedStyle(b).color);
+    b.onclick=()=>{pattern=id;custUI();};});
+  $('newDraw').onclick=()=>{drawN++;const d={id:'d'+drawN,name:'Drawing '+drawN,cells:new Set()};drawings.push(d);pattern=d.id;custUI();
+    requestAnimationFrame(()=>{$('patRow').scrollLeft=1e4;});};}
+document.querySelectorAll('[data-cust]').forEach(b=>b.onclick=()=>{custSub=b.dataset.cust;custUI();});
+$('clearDraw').onclick=()=>{const d=curDrawing();if(d)d.cells.clear();custUI();};
+$('whoGets').onclick=()=>openFriends(true);
+/* the pad: a still vessel that shows the pattern */
+const PADV={boost:new Float32Array(NC*NR),disp:new Float32Array(NC*NR)};
+function padFill(){PADV.disp.fill(0);const d=curDrawing();
+  for(const[c,r]of(d?[...d.cells].map(k=>[k%NC,k/NC|0]):iconCells(pattern)))PADV.disp[r*NC+c]=1;}
+function custUI(){
+  document.querySelectorAll('[data-cust]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cust===custSub?'true':'false'));
+  $('lightRow').hidden=custSub!=='light';$('patRow').hidden=custSub!=='pattern';
+  const d=curDrawing();$('clearDraw').hidden=!(custSub==='pattern'&&d&&d.cells.size);$('whoGets').hidden=custSub!=='pattern';
+  $('pickName').textContent=custSub==='light'?'Light · '+lightName():(d?'Drawing · '+d.name:'Pattern · '+patName(pattern));
+  if(mode==='custom')hint.textContent=custSub==='light'?'Pick the colour your Ripple glows. Drag the device to see it flow.':
+    d?(d.cells.size?'Drag to draw. Start on a lit dot to erase.':'Draw on the device, dot by dot. It saves as you go.'):
+    'Your patterns. Choose who gets each one in Who gets what.';
+  padFill();lightRow();patRow();}
+/* drawing directly on the device */
+let paint=null;
+const cellAt=e=>{const b=stage.getBoundingClientRect(),c=Math.round((e.clientX-b.left-W/2)/S+CX),r=Math.round((e.clientY-b.top-Hh/2)/S+CY);
+  return inside(c,r)?r*NC+c:-1;};
+function paintAt(e){const k=cellAt(e),d=curDrawing();if(k<0||!d)return;if(paint.on)d.cells.add(k);else d.cells.delete(k);}
+stage.addEventListener('pointerdown',e=>{if(mode!=='custom'||custSub!=='pattern')return;e.stopImmediatePropagation();e.preventDefault();
+  const d=curDrawing();if(!d)return;stage.setPointerCapture(e.pointerId);const k=cellAt(e);paint={on:!(k>=0&&d.cells.has(k))};paintAt(e);padFill();},true);
+stage.addEventListener('pointermove',e=>{if(!paint)return;e.stopImmediatePropagation();paintAt(e);padFill();},true);
+['pointerup','pointercancel'].forEach(ev=>stage.addEventListener(ev,e=>{if(!paint)return;e.stopImmediatePropagation();paint=null;custUI();},true));
+
+/* ===== friends: every Ripple you have clinked with, by device name; what flows to each group or person ===== */
+const GROUP_SEND={'New friend':'count','Friends':'count','Close friends':'star','Partner':'heart'};
+const friends=[
+  {dev:"Mia's Ripple",finish:'lavender',bond:'Partner',met:23,last:'Today',gives:'hearts'},
+  {dev:'Kai · Ripple 2C41',finish:'charcoal',bond:'Close friends',met:12,last:'Yesterday',gives:'bolt'},
+  {dev:"Leo's Ripple",finish:'terracotta',bond:'Friends',met:6,last:'Fri',gives:'flower'},
+  {dev:'Ripple 9B07',finish:'slate',bond:'Friends',met:3,last:'Last week',gives:'count'},
+  {dev:'Ripple 4E1D',finish:'eucalyptus',bond:'New friend',met:1,last:'2 weeks ago',gives:'count'}].map(f=>({...f,send:null}));
+let withI=1,pendingNew=null;count=friends[withI].met;
+const withFriend=()=>withI>=0?friends[withI]:null;
+const sendFor=f=>f?(f.send??GROUP_SEND[f.bond]??'count'):'count';
+function sendNow(){return pendingNew?GROUP_SEND['New friend']:sendFor(withFriend());}
+/* what the other person chose to send you (set on their Ripple, not yours) */
+function getsNow(){const f=pendingNew||withFriend();return f?f.gives||'count':'count';}
+/* first clink with a new device logs it as a New friend */
+function logMeet(){if(pendingNew){friends.push(pendingNew);withI=friends.length-1;toast(pendingNew.dev+' added to Friends');pendingNew=null;}
+  const f=withFriend();if(f){f.met=count;f.last='Today';}}
+function encUI(){const f=withFriend(),who=pendingNew?pendingNew.dev:f?f.dev:'–';
+  $('withName').textContent=who;$('bond').textContent=pendingNew?'Not yet met':f.bond;
+  $('encLabel').textContent=(pendingNew?'New device · ':'Times you have met ')+who;
+  const id=sendNow();$('sendName').textContent=patName(id);
+  $('sendWhy').textContent=pendingNew?'Sends · default for new friends':f&&f.send?'Sends · just for them':'Sends · '+(f?f.bond:'')+' group';
+  drawDots($('sendBtn').querySelector('canvas'),previewCells(id,count||1),getComputedStyle($('sendBtn')).color);
+  tapHint();}
+$('bondTile').onclick=()=>{const f=withFriend();if(!f||pendingNew)return;f.bond=BONDS[(BONDS.indexOf(f.bond)+1)%BONDS.length];encUI();};
+/* the send pop-out: Count by default, every pattern as a graphic */
+let sendTarget=null;const sendSheet=$('sendSheet');
+function openSend(t){sendTarget=t;sendSheet.hidden=false;
+  const isF=t.kind==='friend',cur=isF?t.f.send:GROUP_SEND[t.g];
+  $('sendTitle').textContent='What flows to '+(isF?t.f.dev:t.g);
+  $('sendSub').textContent=isF?'Just for them. It shows on their Ripple when you clink, then re-forms into your count.':
+    'Everyone in '+t.g+' gets this, unless you choose something just for one person.';
+  const opts=(isF?['inherit']:[]).concat(['count',...allPatterns()]),col=getComputedStyle(document.body).color;
+  $('sendGrid').innerHTML=opts.map(id=>{const on=id==='inherit'?cur==null:cur===id;
+    return `<button class="opt${id==='inherit'?' inherit':''}" data-opt="${id}" aria-pressed="${on}"><canvas width="124" height="124" aria-hidden="true"></canvas>${id==='inherit'?'Same as group':patName(id)}</button>`;}).join('');
+  $('sendGrid').querySelectorAll('[data-opt]').forEach(b=>{const id=b.dataset.opt,pid=id==='inherit'?GROUP_SEND[t.f.bond]:id;
+    drawDots(b.querySelector('canvas'),previewCells(pid,isF?t.f.met||1:12),col);
+    b.onclick=()=>{if(isF)t.f.send=id==='inherit'?null:id;else GROUP_SEND[t.g]=id;sendSheet.hidden=true;encUI();if(!friendSheet.hidden)friendList();};});
+  (sendSheet.querySelector('[aria-pressed="true"]')||sendSheet.querySelector('.opt')).focus();}
+sendSheet.onclick=e=>{if(e.target===sendSheet)sendSheet.hidden=true;};
+$('sendBtn').onclick=()=>pendingNew?openSend({kind:'group',g:'New friend'}):openSend({kind:'friend',f:withFriend()});
+/* the friends page */
+const friendSheet=$('friendSheet');
+function openFriends(on){friendSheet.hidden=!on;if(on){friendList();$('friendDone').focus();}}
+const chipHTML=(id,inh)=>`<canvas width="44" height="44" aria-hidden="true"></canvas>${inh?'Group · ':''}${patName(id)}`;
+function friendList(){
+  $('friendList').innerHTML=BONDS.slice().reverse().map(g=>{const fr=friends.map((f,i)=>[f,i]).filter(([f])=>f.bond===g);
+    return `<div class="group"><div class="ghead"><span><b>${g}</b><em>${fr.length}</em></span><button class="chip" data-gsend="${g}" aria-label="What flows to ${g}: ${patName(GROUP_SEND[g])}">${chipHTML(GROUP_SEND[g])}</button></div>`+
+      fr.map(([f,i])=>`<div class="friend${i===withI&&!pendingNew?' here':''}"><button class="who" data-meet="${i}" aria-label="Meet ${f.dev}"><i class="dev" style="background:${swatchBg(f.finish)}"></i><span style="min-width:0"><div class="nm">${f.dev}</div><div class="mt">Met ${f.met}× · ${f.last}${f.gives&&f.gives!=='count'?' · sends you '+patName(f.gives).toLowerCase():''}</div></span></button>`+
+        `<button class="bd" data-bond="${i}" aria-label="Bond with ${f.dev}: ${f.bond}. Change">${f.bond}</button>`+
+        `<button class="chip${f.send?'':' inh'}" data-fsend="${i}" aria-label="What flows to ${f.dev}: ${patName(sendFor(f))}">${chipHTML(sendFor(f),!f.send)}</button></div>`).join('')+'</div>';}).join('');
+  const col=getComputedStyle(document.body).color;
+  $('friendList').querySelectorAll('.chip').forEach(c=>{const f=c.dataset.fsend!=null?friends[+c.dataset.fsend]:null;
+    drawDots(c.querySelector('canvas'),previewCells(f?sendFor(f):GROUP_SEND[c.dataset.gsend],f?f.met||1:12),col);});
+  $('friendList').querySelectorAll('[data-gsend]').forEach(b=>b.onclick=()=>openSend({kind:'group',g:b.dataset.gsend}));
+  $('friendList').querySelectorAll('[data-fsend]').forEach(b=>b.onclick=()=>openSend({kind:'friend',f:friends[+b.dataset.fsend]}));
+  $('friendList').querySelectorAll('[data-bond]').forEach(b=>b.onclick=()=>{const f=friends[+b.dataset.bond];
+    f.bond=BONDS[(BONDS.indexOf(f.bond)+1)%BONDS.length];friendList();encUI();});
+  $('friendList').querySelectorAll('[data-meet]').forEach(b=>b.onclick=()=>{selectFriend(+b.dataset.meet);openFriends(false);if(mode!=='tap')setMode('tap');});}
+function selectFriend(i){pendingNew=null;withI=i;if(touching)moveTo(GAP_REST);count=friends[i].met;encUI();}
+$('withTile').onclick=()=>openFriends(true);$('friendDone').onclick=()=>openFriends(false);
+friendSheet.onclick=e=>{if(e.target===friendSheet)openFriends(false);};
+$('meetNew').onclick=()=>{const id=Math.random().toString(16).slice(2,6).toUpperCase(),fins=FINISHES.filter(f=>f!==finish);
+  pendingNew={dev:'Ripple '+id,finish:fins[Math.random()*fins.length|0],bond:'New friend',met:0,last:'Today',send:null,gives:'count'};withI=-1;
+  if(touching)moveTo(GAP_REST);count=0;openFriends(false);if(mode!=='tap')setMode('tap');else encUI();
+  toast('Ripple '+id+' is nearby. Clink to add them.');};
+function toast(t){const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.textContent=t;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),2600);}
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;
+  if(!colorSheet.hidden)openColor(false);else if(!sendSheet.hidden)sendSheet.hidden=true;else if(!friendSheet.hidden)openFriends(false);});
+$('splash').onclick=()=>V.splash();
+$('gain').oninput=e=>gain=+e.target.value;
+
+/* ===== loop ===== */
+readColors();resize();setMode('drag');setFinish('stone');
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+new ResizeObserver(resize).observe(stage);
+S=fitScale(0,false);
+let last=performance.now();
+/* fixed physics step: the water behaves the same at 60 Hz, 120 Hz or an uneven frame rate (a very short frame used to fling dots) */
+const H_SIM=1/180;let simAcc=0;
+function simSteps(dt){simAcc=Math.min(simAcc+dt,8*H_SIM);let n=0;while(simAcc>=H_SIM-1e-6){simAcc-=H_SIM;n++;}return n;}
+function frame(nowMs){
+  const now=nowMs/1000;frameNow=now;const dt=Math.min((nowMs-last)/1000,1/30)||1/60;last=nowMs;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);
+  if(mode==='custom'&&custSub==='pattern'){
+    angle=0;S+=(fitScale(0,false)-S)*.2;
+    const was=showAll;showAll=curDrawing()?(finish==='stone'?'rgba(255,255,255,.26)':finish==='charcoal'||finish==='petrol'?'rgba(255,255,255,.06)':'rgba(255,255,255,.08)'):false;
+    drawVessel(PADV,W/2,Hh/2,0,S,false,null);showAll=was;
+    requestAnimationFrame(frame);return;
+  }
+  if(mode==='tap'){
+    tapTick(dt,now);
+    {let n=simSteps(dt);while(n--){A.step(H_SIM);B.step(H_SIM);}}
+    A.splatCrisp();B.splatCrisp();
+    const[pa,pb]=tapLayout();
+    drawVessel(A,pa[0],pa[1],THETA_A,S2,false,k=>[1,0,bubbleLight(k,now)]);{const fb=(pendingNew||withFriend()||{}).finish,kf=finish,kl=light;if(fb)finish=fb;light='auto';
+    drawVessel(B,pb[0],pb[1],THETA_A+Math.PI,S2,false,k=>[1,0,bubbleLight(k,now)]);finish=kf;light=kl;}
+
+  }else{
+    let tx,ty;
+    if(mode==='spin'){if(!dragging){angle+=omega*dt;omega*=Math.pow(.15,dt);}}
+    else angle=Math.abs(angle)<.002?0:angle*.85;
+    if(pull){const m=Math.hypot(pull[0],pull[1])||1,dx=pull[0]/m,dy=pull[1]/m,c=Math.cos(angle),sn=Math.sin(angle);tx=dx*c+dy*sn;ty=-dx*sn+dy*c;}
+    else if(mode==='phone')[tx,ty]=phoneG||[0,1];
+    else if(mode==='shake'&&shakeState&&shakeState.phase==='churn'){tx=0;ty=-.08;}   /* weightless while it floats */
+    else{tx=Math.sin(angle);ty=Math.cos(angle);}
+    if(view3d&&g3d&&(mode==='drag'||mode==='custom')&&!pull){tx=g3d[0];ty=g3d[1];}
+    const f=pull?.35:mode==='spin'?.6:.5;V.gx+=(tx-V.gx)*f;V.gy+=(ty-V.gy)*f;
+    /* centrifugal spread in Spin mode: grows with the square of the spin speed above a threshold */
+    spinRate+=((mode==='spin'?omega:0)-spinRate)*Math.min(1,dt*8);
+    const over=Math.max(0,Math.abs(spinRate)-CF_START);
+    V.cf=Math.min(CF_MAX,over*over*CF_GAIN);
+    if(V.cf&&!V.rimT_on){V.assignRim();V.rimT_on=true;}else if(!V.cf)V.rimT_on=false;
+    if(V.cf){const k=Math.max(.15,1-V.cf/(G*2));V.gx*=k;V.gy*=k;}   /* at speed the fling outweighs gravity, so it spreads to every edge */
+    if(mode==='smoke')sessionTick(dt);
+    if(mode==='shake')shakeTick(dt,now);
+    {let n=simSteps(dt);while(n--)V.step(H_SIM);}
+    if(mode==='shake')V.splatCrisp();else V.splat(look);
+    const withStick=mode==='smoke'&&stick!=='out';
+    S+=(fitScale(angle,mode==='smoke')-S)*.2;
+    drawVessel(V,W/2,Hh/2,angle,S,withStick,mode==='smoke'?sessionFactor:null);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+
+new MutationObserver(()=>document.querySelectorAll('[data-mirror="hint"]').forEach(el=>el.textContent=hint.textContent)).observe(hint,{childList:true,characterData:true,subtree:true});
+</script>
+<script type="module" src="ripple3d.js"></script>
+</body>
+</html>
